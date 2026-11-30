@@ -1,6 +1,8 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 import config
+from gui.canvas_ban import CanvasBan
+from gui.thong_ke_gui import ThongKeGUI
 
 
 class MainDashboard(tk.Frame):
@@ -149,13 +151,14 @@ class MainDashboard(tk.Frame):
             pady=6
         ).pack(anchor="w")
 
-    def hien_thi_so_do_ban(self):
-        self.tao_khung_cho(
-            "SƠ ĐỒ BÀN ĂN NHÀ HÀNG (CANVAS)",
-            "Khu vực hiển thị trực quan trạng thái bàn (Trống, Đã đặt, Đang phục vụ, Bảo trì) và kéo thả vị trí bàn.",
-            "Nguyễn Diệu Thảo (gui/canvas_ban.py)"
+   def hien_thi_so_do_ban(self):
+        self.xoa_noi_dung_cu()
+    
+        self.man_hinh_so_do = CanvasBan(
+            self.content_area,
+            quan_ly=self.quan_ly
         )
-
+        self.man_hinh_so_do.pack(fill=tk.BOTH, expand=True)
     def hien_thi_dat_ban(self):
         self.tao_khung_cho(
             "QUẢN LÝ PHIẾU ĐẶT BÀN & CHUYỂN BÀN",
@@ -172,13 +175,19 @@ class MainDashboard(tk.Frame):
 
     def hien_thi_thong_ke(self):
         if self.nguoi_dung.vai_tro not in ["Admin", "Quản lý"]:
-            messagebox.showwarning("Phân quyền", "Chỉ tài khoản Quản lý hoặc Admin mới được xem thống kê!")
+            messagebox.showwarning(
+                "Phân quyền",
+                "Chỉ tài khoản Quản lý hoặc Admin mới được xem thống kê!"
+            )
             return
-        self.tao_khung_cho(
-            "THỐNG KÊ TỶ LỆ SỬ DỤNG BÀN & DOANH THU",
-            "Khu vực vẽ biểu đồ cột/tròn trực quan trên Canvas thống kê công suất bàn và tổng tiền cọc.",
-            "Nguyễn Diệu Thảo (gui/thong_ke_gui.py)"
+    
+        self.xoa_noi_dung_cu()
+    
+        self.man_hinh_thong_ke = ThongKeGUI(
+            self.content_area,
+            quan_ly=self.quan_ly
         )
+        self.man_hinh_thong_ke.pack(fill=tk.BOTH, expand=True)
 
     # Chuc nang tao tai khoan moi (danh cho Quan ly / Admin)
     def hien_thi_quan_ly_tai_khoan(self):
