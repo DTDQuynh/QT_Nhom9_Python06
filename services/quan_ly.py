@@ -70,6 +70,31 @@ class QuanLyDatBan:
 
     def tim_ban_trong(self):
         return [b for b in self.ds_ban if b.trang_thai == "Trong"]
+    
+    def cap_nhat_vi_tri_ban(self, ma_ban, x, y, khu_vuc):
+        """Cập nhật và lưu vị trí mới của bàn."""
+    
+        ban = self.tim_ban_theo_ma(ma_ban)
+    
+        if ban is None:
+            raise ValueError(f"Không tìm thấy bàn '{ma_ban}'!")
+    
+        if not isinstance(x, int) or isinstance(x, bool) or x < 0:
+            raise ValueError("Tọa độ x phải là số nguyên không âm!")
+    
+        if not isinstance(y, int) or isinstance(y, bool) or y < 0:
+            raise ValueError("Tọa độ y phải là số nguyên không âm!")
+    
+        if khu_vuc not in ("Tầng 1", "Tầng 2", "Phòng VIP"):
+            raise ValueError("Khu vực bàn không hợp lệ!")
+    
+        ban.x = x
+        ban.y = y
+        ban.khu_vuc = khu_vuc
+    
+        save_ban_json(self.ds_ban)
+    
+        return True
 
     # 4. Quản lý khách hàng
     def tim_khach_theo_sdt(self, sdt):
