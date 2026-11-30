@@ -197,3 +197,17 @@ class QuanLyDatBan:
             "tong_tien_coc": tong_tien_coc,
             "tong_gia_tri_phieu": tong_gia_tri_phieu,
         }
+    def cap_nhat_vi_tri_ban(self, ma_ban, x, y, khu_vuc):
+        ban = self.tim_ban_theo_ma(ma_ban)
+
+        if ban is None:
+            raise ValueError("Khong tim thay ban!")
+
+        ban.x = x
+        ban.y = y
+        ban.khu_vuc = khu_vuc
+    
+        save_ban_json(self.ds_ban)
+    
+        return True
+        
