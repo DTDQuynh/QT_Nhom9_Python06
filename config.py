@@ -1,6 +1,7 @@
+
 import os
 
-# 1. Cau hinh duong dan tuong doi (chay duoc tren moi may tinh)
+# 1. Cau hinh duong dan tuong doi
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
@@ -22,30 +23,83 @@ WINDOW_SIZE = "1180x720"
 WINDOW_MIN_SIZE = (1024, 600)
 
 
-# 3. Mau sac trang thai ban an
-MAU_BAN_TRONG = "#10B981"       # Xanh la: ban trong
-MAU_BAN_DA_DAT = "#F59E0B"      # Vang: ban da dat truoc
-MAU_BAN_PHUC_VU = "#EF4444"     # Do: ban dang phuc vu
-MAU_BAN_BAO_TRI = "#94A3B8"     # Xam: ban dang bao tri
+# 3. Bang mau 7 trang thai ban an
+STATUS_COLORS = {
+    "Trong": {
+        "bg": "#D1FAE5",
+        "fg": "#065F46",
+        "border": "#059669",
+        "label": "🟢 Trống"
+    },
+
+    "Cho coc": {
+        "bg": "#FFEDD5",
+        "fg": "#9A3412",
+        "border": "#EA580C",
+        "label": "🟠 Chờ cọc"
+    },
+
+    "Da dat": {
+        "bg": "#FEF3C7",
+        "fg": "#92400E",
+        "border": "#D97706",
+        "label": "🟡 Đã đặt"
+    },
+
+    "Dang phuc vu": {
+        "bg": "#FEE2E2",
+        "fg": "#991B1B",
+        "border": "#DC2626",
+        "label": "🔴 Đang phục vụ"
+    },
+
+    "Cho thanh toan": {
+        "bg": "#DBEAFE",
+        "fg": "#1E40AF",
+        "border": "#2563EB",
+        "label": "🔵 Chờ thanh toán"
+    },
+
+    "Dang don": {
+        "bg": "#EDE9FE",
+        "fg": "#5B21B6",
+        "border": "#7C3AED",
+        "label": "🟣 Đang dọn"
+    },
+
+    "Bao tri": {
+        "bg": "#F1F5F9",
+        "fg": "#475569",
+        "border": "#64748B",
+        "label": "⚪ Bảo trì"
+    }
+}
+
+
+# Cac mau trang thai cu (giu tuong thich voi giao dien cu)
+MAU_BAN_TRONG = "#10B981"
+MAU_BAN_DA_DAT = "#F59E0B"
+MAU_BAN_PHUC_VU = "#EF4444"
+MAU_BAN_BAO_TRI = "#94A3B8"
 
 
 # 4. Mau sac giao dien chinh
-COLOR_PRIMARY = "#0F172A"       # Xanh den dam (Header)
-COLOR_SIDEBAR = "#1E293B"       # Xanh navy (Menu ben trai)
-COLOR_BACKGROUND = "#F8FAFC"    # Xam nhat (Nen ung dung)
-COLOR_CARD = "#FFFFFF"          # Trang (Nen khung card, bang, canvas)
+COLOR_PRIMARY = "#0F172A"
+COLOR_SIDEBAR = "#1E293B"
+COLOR_BACKGROUND = "#F8FAFC"
+COLOR_CARD = "#FFFFFF"
 
 # Mau nut bam
-COLOR_ACCENT = "#2563EB"        # Xanh duong (Nut chinh: Them, Dat ban)
-COLOR_ACCENT_HOVER = "#1D4ED8"  # Xanh dam khi di chuot vao nut
-COLOR_SUCCESS = "#10B981"       # Xanh la (Nut Xac nhan, Luu)
-COLOR_DANGER = "#DC2626"        # Do (Nut Huy, Xoa)
-COLOR_WARNING = "#D97706"       # Cam (Nut Sua, Cap nhat)
+COLOR_ACCENT = "#2563EB"
+COLOR_ACCENT_HOVER = "#1D4ED8"
+COLOR_SUCCESS = "#10B981"
+COLOR_DANGER = "#DC2626"
+COLOR_WARNING = "#D97706"
 
 # Mau chu va vien
-COLOR_TEXT_MAIN = "#0F172A"     # Chu chinh mau den xam
-COLOR_TEXT_MUTED = "#64748B"    # Chu phu mau xam
-COLOR_BORDER = "#E2E8F0"        # Mau vien khung va bang
+COLOR_TEXT_MAIN = "#0F172A"
+COLOR_TEXT_MUTED = "#64748B"
+COLOR_BORDER = "#E2E8F0"
 
 
 # 5. Cau hinh font chu
