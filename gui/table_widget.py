@@ -33,7 +33,7 @@ class TableWidget(tk.Frame):
         }
     }
 
-    def __init__(self, master, ban, **kwargs):
+    def __init__(self, master, ban,on_double_click=None, **kwargs):
         super().__init__(
             master,
             bg="white",
@@ -61,6 +61,7 @@ class TableWidget(tk.Frame):
                 )
 
         self.ban = ban
+        self.on_double_click = on_double_click
         self._is_hovered = False
 
         # Lấy màu theo trạng thái
@@ -203,10 +204,11 @@ class TableWidget(tk.Frame):
                 highlightbackground="#BDBDBD",
                 highlightthickness=1
             )
-
     def _on_double_click(self, event):
-        """Mở hộp thoại thông tin khi nhấn đúp vào thẻ bàn."""
-
+        if self.on_double_click is not None:
+            self.on_double_click(self.ban)
+            return "break"
+    
         information = (
             f"Mã bàn: {self.ban.ma_ban}\n"
             f"Số ghế: {self.ban.so_ghe}\n"
@@ -215,12 +217,12 @@ class TableWidget(tk.Frame):
             f"Loại bàn: {self.ban.__class__.__name__}\n"
             f"Tiền cọc: {self.ban.tinh_tien_coc():,.0f} đ"
         )
-
+    
         if hasattr(self.ban, "phu_phi"):
             information += (
                 f"\nPhụ phí: {self.ban.phu_phi:,.0f} đ"
             )
-
+    
         messagebox.showinfo(
             title=f"Thông tin bàn {self.ban.ma_ban}",
             message=information,

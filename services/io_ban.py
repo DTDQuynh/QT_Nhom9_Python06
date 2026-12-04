@@ -23,18 +23,27 @@ def tao_5_ban_mau():
 
 # Chuyen Dictionary thanh doi tuong Ban
 def chuyen_dict_sang_ban(data):
-
     if not isinstance(data, dict):
-        raise ValueError("Du lieu ban phai la Dictionary")
+        raise ValueError("Du lieu ban khong hop le!")
 
     loai_ban = data.get("loai_ban")
+    x = data.get("x")
+    y = data.get("y")
+
+    khu_vuc_mac_dinh = (
+        "Phòng VIP" if loai_ban == "BanVIP" else "Tầng 1"
+    )
+    khu_vuc = data.get("khu_vuc", khu_vuc_mac_dinh)
 
     if loai_ban == "BanThuong":
         return BanThuong(
             data["ma_ban"],
             data["so_ghe"],
             data["trang_thai"],
-            data["don_gia_ban"]
+            data["don_gia_ban"],
+            x=x,
+            y=y,
+            khu_vuc=khu_vuc
         )
 
     elif loai_ban == "BanVIP":
@@ -43,11 +52,14 @@ def chuyen_dict_sang_ban(data):
             data["so_ghe"],
             data["trang_thai"],
             data["don_gia_ban"],
-            data["phu_phi"]
+            data["phu_phi"],
+            x=x,
+            y=y,
+            khu_vuc=khu_vuc
         )
 
     else:
-        raise ValueError("Loai ban khong hop le")
+        raise ValueError("Loai ban khong hop le!")
 
 
 # Doc du lieu ban tu file JSON
