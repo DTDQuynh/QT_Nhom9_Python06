@@ -1,3 +1,4 @@
+
 import math
 from abc import ABC, abstractmethod
 
@@ -11,11 +12,20 @@ def _la_so(value):
 
 
 class Ban(ABC):
-    TRANG_THAI_HOP_LE = ("Trong", "Da dat", "Dang phuc vu", "Bao tri")
+    # Danh sach 7 trang thai hop le
+    TRANG_THAI_HOP_LE = (
+        "Trong",
+        "Cho coc",
+        "Da dat",
+        "Dang phuc vu",
+        "Cho thanh toan",
+        "Dang don",
+        "Bao tri"
+    )
 
     def __init__(
-       self, ma_ban, so_ghe, trang_thai, don_gia_ban,
-       x=None, y=None, khu_vuc="Tầng 1"
+        self, ma_ban, so_ghe, trang_thai, don_gia_ban,
+        x=None, y=None, khu_vuc="Tầng 1"
     ):
         self.ma_ban = ma_ban
         self.so_ghe = so_ghe
@@ -33,9 +43,12 @@ class Ban(ABC):
     def ma_ban(self, value):
         if isinstance(value, bool) or not isinstance(value, (str, int)):
             raise TypeError("Ma ban phai la chuoi hoac so")
+
         value = str(value).strip()
+
         if not value:
             raise ValueError("Ma ban khong duoc de trong")
+
         self.__ma_ban = value
 
     @property
@@ -46,8 +59,10 @@ class Ban(ABC):
     def so_ghe(self, value):
         if not isinstance(value, int) or isinstance(value, bool):
             raise TypeError("So ghe phai la so nguyen")
+
         if value <= 0:
             raise ValueError("So ghe phai lon hon 0")
+
         self.__so_ghe = value
 
     @property
@@ -58,14 +73,32 @@ class Ban(ABC):
     def trang_thai(self, value):
         if not isinstance(value, str) or not value.strip():
             raise ValueError("Trang thai khong duoc de trong")
-        chuan_hoa = {tt.lower(): tt for tt in self.TRANG_THAI_HOP_LE}
+
+        chuan_hoa = {
+            tt.lower(): tt for tt in self.TRANG_THAI_HOP_LE
+        }
+
         khoa = " ".join(value.split()).lower()
+
         if khoa not in chuan_hoa:
             raise ValueError(
                 "Trang thai khong hop le, chi chap nhan: "
                 + ", ".join(self.TRANG_THAI_HOP_LE)
             )
+
         self.__trang_thai = chuan_hoa[khoa]
+
+    # Kiem tra ban co dang trong hay khong
+    def la_ban_trong(self):
+        return self.trang_thai == "Trong"
+
+    # Kiem tra ban co the dat cho hay khong
+    def co_the_dat_cho(self):
+        return self.trang_thai in ("Trong", "Cho coc")
+
+    # Chuyen trang thai ban mot cach an toan
+    def chuyen_trang_thai(self, trang_thai_moi):
+        self.trang_thai = trang_thai_moi
 
     @property
     def don_gia_ban(self):
@@ -75,8 +108,10 @@ class Ban(ABC):
     def don_gia_ban(self, value):
         if not _la_so(value):
             raise TypeError("Don gia ban phai la so")
+
         if value < 0:
             raise ValueError("Don gia ban khong duoc am")
+
         self.__don_gia_ban = value
 
     @property
@@ -87,11 +122,12 @@ class Ban(ABC):
     def x(self, value):
         if value is not None:
             if not isinstance(value, int) or isinstance(value, bool):
-               raise TypeError("Toa do x phai la so nguyen")
-            if value < 0:
-               raise ValueError("Toa do x khong duoc am")
-        self.__x = value
+                raise TypeError("Toa do x phai la so nguyen")
 
+            if value < 0:
+                raise ValueError("Toa do x khong duoc am")
+
+        self.__x = value
 
     @property
     def y(self):
@@ -102,10 +138,11 @@ class Ban(ABC):
         if value is not None:
             if not isinstance(value, int) or isinstance(value, bool):
                 raise TypeError("Toa do y phai la so nguyen")
+
             if value < 0:
                 raise ValueError("Toa do y khong duoc am")
-        self.__y = value
 
+        self.__y = value
 
     @property
     def khu_vuc(self):
@@ -114,8 +151,10 @@ class Ban(ABC):
     @khu_vuc.setter
     def khu_vuc(self, value):
         cac_khu_vuc = ("Tầng 1", "Tầng 2", "Phòng VIP")
+
         if value not in cac_khu_vuc:
             raise ValueError("Khu vuc khong hop le")
+
         self.__khu_vuc = value
 
     @abstractmethod
@@ -146,6 +185,7 @@ class Ban(ABC):
     def __repr__(self):
         return self.__str__()
 
+
 class BanThuong(Ban):
     TY_LE_COC = 0.1
 
@@ -155,7 +195,7 @@ class BanThuong(Ban):
 
 class BanVIP(Ban):
     TY_LE_COC = 0.2
-    
+
     def __init__(
         self, ma_ban, so_ghe, trang_thai, don_gia_ban,
         phu_phi, x=None, y=None, khu_vuc="Phòng VIP"
@@ -166,7 +206,6 @@ class BanVIP(Ban):
         )
         self.phu_phi = phu_phi
 
-
     @property
     def phu_phi(self):
         return self.__phu_phi
@@ -175,8 +214,10 @@ class BanVIP(Ban):
     def phu_phi(self, value):
         if not _la_so(value):
             raise TypeError("Phu phi phai la so")
+
         if value < 0:
             raise ValueError("Phu phi khong duoc am")
+
         self.__phu_phi = value
 
     def tinh_tien_coc(self):
