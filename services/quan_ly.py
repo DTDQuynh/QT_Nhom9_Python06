@@ -34,6 +34,13 @@ class QuanLyDatBan:
         self.ds_khach = load_khach_json()
         self.ds_phieu = load_phieu_json()
         self.ds_users = load_users_json()
+        for p in self.ds_phieu:
+            ban_goc = self.tim_ban_theo_ma(p.ban.ma_ban)
+            if ban_goc:
+                p.ban = ban_goc
+            kh_goc = self.tim_khach_theo_sdt(p.khach_hang.sdt)
+            if kh_goc:
+                p.khach_hang = kh_goc
 
     def luu_tat_ca_du_lieu(self):
         save_ban_json(self.ds_ban)
@@ -70,6 +77,7 @@ class QuanLyDatBan:
 
     # 3. QUẢN LÝ BÀN ĂN & TÌM KIẾM
     def tim_ban_theo_ma(self, ma_ban):
+        ma_chuan = str(ma_ban).strip().lower()
         for b in self.ds_ban:
             if b.ma_ban == ma_ban:
                 return b
@@ -111,6 +119,7 @@ class QuanLyDatBan:
 
     # 4. QUẢN LÝ KHÁCH HÀNG
     def tim_khach_theo_sdt(self, sdt):
+        sdt_chuan = str(sdt).strip()
         for k in self.ds_khach:
             if k.sdt == sdt:
                 return k
@@ -140,8 +149,13 @@ class QuanLyDatBan:
         for p in self.ds_phieu:
             if ma_phieu_bo_qua and p.ma_phieu == ma_phieu_bo_qua:
                 continue
-            if str(p.ban.ma_ban).strip().lower() != ma_ban_chuan:
+
+            ds_ma_ban_cua_phieu = {str(p.ban.ma_ban).strip().lower()}
+            for mb in getattr(p, "ds_ban_gop", []):
+                ds_ma_ban_cua_phieu.add(str(mb).strip().lower())
+            if ma_ban_chuan not in ds_ma_ban_cua_phieu:
                 continue
+
             if str(p.ngay_dat).strip() != ngay_chuan:
                 continue
             if getattr(p, 'da_thanh_toan', False) or getattr(p, 'trang_thai', '') in ["Da thanh toan", "Da huy", "Bung keo"]:
@@ -367,9 +381,18 @@ class QuanLyDatBan:
                 mon_goc["so_luong"] = sl_con_lai
                 mon_goc["thanh_tien"] = don_gia * sl_con_lai
 
-        ban_moi.trang_thai = p_goc.ban.trang_thai if p_goc.ban.trang_thai != "Trong" else "Dang phuc vu"
-        ma_phieu_moi = f"{p_goc.ma_phieu}_T"
+        stt = 1
+        while self.tim_phieu_theo_ma(f"{p_goc.ma_phieu}_T{stt}"):
+            stt += 1
+        ma_phieu_moi = f"{p_goc.ma_phieu}_T{stt}"
+
+        trang_thai_chung = p_goc.ban.trang_thai if p_goc.ban.trang_thai != "Trong" else "Dang phuc vu"
+        ban_moi.trang_thai = trang_thai_chung
+
         p_moi = PhieuDatBan(ma_phieu_moi, p_goc.khach_hang, ban_moi, p_goc.ngay_dat, p_goc.gio_dat, ds_mon_moi_cho_phieu_tach, 0.0)
+        trang_thai_p_goc = getattr(p_goc, "trang_thai", trang_thai_chung)
+        setattr(p_moi, "trang_thai", trang_thai_p_goc)
+        setattr(p_moi, "trang_thai_phieu", trang_thai_p_goc)
 
         if ban_moi.ma_ban in ds_gop:
             ds_gop.remove(ban_moi.ma_ban)
