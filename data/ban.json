@@ -1,12 +1,14 @@
-
 [
     {
         "loai_ban": "BanThuong",
         "ma_ban": "B01",
         "so_ghe": 4,
-        "trang_thai": "Trong",
+        "trang_thai": "Da dat",
         "don_gia_ban": 500000,
-        "tien_coc": 50000.0
+        "tien_coc": 50000.0,
+        "x": 40,
+        "y": 120,
+        "khu_vuc": "Tầng 1"
     },
     {
         "loai_ban": "BanThuong",
@@ -14,7 +16,10 @@
         "so_ghe": 6,
         "trang_thai": "Trong",
         "don_gia_ban": 700000,
-        "tien_coc": 70000.0
+        "tien_coc": 70000.0,
+        "x": 245,
+        "y": 120,
+        "khu_vuc": "Tầng 1"
     },
     {
         "loai_ban": "BanThuong",
@@ -22,7 +27,10 @@
         "so_ghe": 4,
         "trang_thai": "Da dat",
         "don_gia_ban": 500000,
-        "tien_coc": 50000.0
+        "tien_coc": 50000.0,
+        "x": 40,
+        "y": 295,
+        "khu_vuc": "Tầng 1"
     },
     {
         "loai_ban": "BanVIP",
@@ -31,6 +39,9 @@
         "trang_thai": "Trong",
         "don_gia_ban": 1500000,
         "tien_coc": 500000.0,
+        "x": null,
+        "y": null,
+        "khu_vuc": "Phòng VIP",
         "phu_phi": 200000
     },
     {
@@ -40,7 +51,9 @@
         "trang_thai": "Da dat",
         "don_gia_ban": 2000000,
         "tien_coc": 700000.0,
+        "x": null,
+        "y": null,
+        "khu_vuc": "Phòng VIP",
         "phu_phi": 300000
     }
 ]
-

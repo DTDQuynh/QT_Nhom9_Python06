@@ -33,7 +33,7 @@ class TableWidget(tk.Frame):
         }
     }
 
-    def __init__(self, master, ban,on_double_click=None, **kwargs):
+    def __init__(self, master, ban,on_double_click=None,on_double_click_callback=None, **kwargs):
         super().__init__(
             master,
             bg="white",
@@ -63,6 +63,7 @@ class TableWidget(tk.Frame):
         self.ban = ban
         self.on_double_click = on_double_click
         self._is_hovered = False
+        self.on_double_click_callback = on_double_click_callback or on_double_click
 
         # Lấy màu theo trạng thái
         status_key = " ".join(
@@ -205,26 +206,7 @@ class TableWidget(tk.Frame):
                 highlightthickness=1
             )
     def _on_double_click(self, event):
-        if self.on_double_click is not None:
-            self.on_double_click(self.ban)
+        callback = getattr(self, 'on_double_click_callback', None) or getattr(self, 'on_double_click', None) 
+        if callback: 
+            callback(self.ban)
             return "break"
-    
-        information = (
-            f"Mã bàn: {self.ban.ma_ban}\n"
-            f"Số ghế: {self.ban.so_ghe}\n"
-            f"Đơn giá: {self._format_price()}\n"
-            f"Trạng thái: {self.ban.trang_thai}\n"
-            f"Loại bàn: {self.ban.__class__.__name__}\n"
-            f"Tiền cọc: {self.ban.tinh_tien_coc():,.0f} đ"
-        )
-    
-        if hasattr(self.ban, "phu_phi"):
-            information += (
-                f"\nPhụ phí: {self.ban.phu_phi:,.0f} đ"
-            )
-    
-        messagebox.showinfo(
-            title=f"Thông tin bàn {self.ban.ma_ban}",
-            message=information,
-            parent=self.winfo_toplevel()
-        )

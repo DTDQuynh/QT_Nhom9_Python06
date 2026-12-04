@@ -1,0 +1,26 @@
+[
+    {
+        "ma_mon": "M01",
+        "ten_mon": "Gỏi ngó sen tôm thịt",
+        "danh_muc": "Khai vị",
+        "don_gia": 85000
+    },
+    {
+        "ma_mon": "M02",
+        "ten_mon": "Bò lúc lắc khoai tây",
+        "danh_muc": "Món chính",
+        "don_gia": 165000
+    },
+    {
+        "ma_mon": "M03",
+        "ten_mon": "Lẩu hải sản chua cay",
+        "danh_muc": "Món lẩu",
+        "don_gia": 320000
+    },
+    {
+        "ma_mon": "M04",
+        "ten_mon": "Trà đào cam sả",
+        "danh_muc": "Đồ uống",
+        "don_gia": 35000
+    }
+]

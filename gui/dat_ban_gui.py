@@ -21,14 +21,43 @@ class DatBanGUI(tk.Frame):
         self.ds_mon_dat = []
         self.ds_thuc_don = lay_danh_sach_thuc_don()
 
+        # Tạo vùng cuộn cho toàn bộ trang Quản lý đặt bàn
+        self.canvas = tk.Canvas(self, bg="#F8FAFC", highlightthickness=0)
+        self.scrollbar = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.canvas.yview)
+        self.scroll_frame = tk.Frame(self.canvas, bg="#F8FAFC")
+
+        self.scroll_frame.bind(
+            "<Configure>",
+            lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        )
+
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.scroll_frame, anchor="nw")
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+
+        # Tự động giãn chiều rộng nội dung khớp với cửa sổ
+        self.canvas.bind(
+            "<Configure>",
+            lambda e: self.canvas.itemconfig(self.canvas_window, width=e.width)
+        )
+
+        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        # Hỗ trợ cuộn bằng con lăn chuột
+        self.canvas.bind_all("<MouseWheel>", self._cuon_chuot)
+
         self._tao_giao_dien()
         self._nap_ban()
         self._nap_phieu()
         self._nap_mon_dat()
 
+    def _cuon_chuot(self, event):
+        if self.canvas.winfo_exists():
+            self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
     def _tao_giao_dien(self):
         tk.Label(
-            self,
+            self.scroll_frame,
             text="QUẢN LÝ ĐẶT BÀN",
             font=("Segoe UI", 16, "bold"),
             bg="#F8FAFC",
@@ -36,7 +65,7 @@ class DatBanGUI(tk.Frame):
         ).pack(anchor="w", pady=(0, 12))
 
         form = tk.LabelFrame(
-            self,
+            self.scroll_frame,
             text="Thông tin đặt bàn",
             padx=12,
             pady=10,
@@ -165,7 +194,7 @@ class DatBanGUI(tk.Frame):
             form,
             columns=("ten", "sl", "gia", "tt"),
             show="headings",
-            height=3
+            height=2
         )
 
         for col, title, width in (
@@ -215,22 +244,25 @@ class DatBanGUI(tk.Frame):
 
         # Bảng danh sách phiếu đặt
         tk.Label(
-            self,
+            self.scroll_frame,
             text="Danh sách phiếu đặt",
             font=("Segoe UI", 12, "bold"),
             bg="#F8FAFC"
         ).pack(anchor="w", pady=(2, 6))
 
+        table_frame = tk.Frame(self.scroll_frame, bg="white")
+        table_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 15))
+    
         columns = (
             "ma", "khach", "sdt",
             "ban", "ngay", "gio", "coc"
         )
 
         self.tree = ttk.Treeview(
-            self,
+            table_frame,
             columns=columns,
             show="headings",
-            height=11
+            height=15
         )
 
         headings = {
@@ -261,8 +293,12 @@ class DatBanGUI(tk.Frame):
                 anchor="center"
             )
 
-        self.tree.pack(fill=tk.BOTH, expand=True)
+        tree_scroll = ttk.Scrollbar(table_frame, orient=tk.VERTICAL, command=self.tree.yview)
+        self.tree.configure(yscrollcommand=tree_scroll.set)
 
+        self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        tree_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        
     # Nạp danh sách bàn trống
     def _nap_ban(self):
         if not hasattr(self, "combo_ban"):

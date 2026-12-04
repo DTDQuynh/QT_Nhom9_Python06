@@ -2,6 +2,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 import config
 from gui.canvas_ban import CanvasBan
+from gui.dat_ban_gui import DatBanGUI
+from gui.khach_hang_gui import KhachHangGUI
 from gui.thong_ke_gui import ThongKeGUI
 
 
@@ -151,7 +153,7 @@ class MainDashboard(tk.Frame):
             pady=6
         ).pack(anchor="w")
 
-   def hien_thi_so_do_ban(self):
+    def hien_thi_so_do_ban(self):
         self.xoa_noi_dung_cu()
     
         self.man_hinh_so_do = CanvasBan(
@@ -160,18 +162,19 @@ class MainDashboard(tk.Frame):
         )
         self.man_hinh_so_do.pack(fill=tk.BOTH, expand=True)
     def hien_thi_dat_ban(self):
-        self.tao_khung_cho(
-            "QUẢN LÝ PHIẾU ĐẶT BÀN & CHUYỂN BÀN",
-            "Khu vực tạo phiếu đặt mới, kiểm tra trùng khung giờ, tính tiền cọc và thanh toán.",
-            "Đặng Thị Diễm Quỳnh (services/quan_ly.py)"
+        self.xoa_noi_dung_cu()
+        self.man_hinh_dat_ban = DatBanGUI(
+            self.content_area,
+            quan_ly=self.quan_ly
         )
-
+        self.man_hinh_dat_ban.pack(fill=tk.BOTH, expand=True)
     def hien_thi_khach_hang(self):
-        self.tao_khung_cho(
-            "QUẢN LÝ KHÁCH HÀNG & THỰC ĐƠN MÓN ĐẶT TRƯỚC",
-            "Khu vực hiển thị bảng danh sách khách hàng, tra cứu SĐT và nạp thực đơn từ JSON.",
-            "Trần Bảo Quyên (gui/khach_hang_gui.py)"
+        self.xoa_noi_dung_cu()
+        self.man_hinh_khach_hang = KhachHangGUI(
+            self.content_area,
+            quan_ly=self.quan_ly
         )
+        self.man_hinh_khach_hang.pack(fill=tk.BOTH, expand=True)
 
     def hien_thi_thong_ke(self):
         if self.nguoi_dung.vai_tro not in ["Admin", "Quản lý"]:

@@ -13,17 +13,17 @@ def _la_so(value):
 class Ban(ABC):
     TRANG_THAI_HOP_LE = ("Trong", "Da dat", "Dang phuc vu", "Bao tri")
 
-   def __init__(
-    self, ma_ban, so_ghe, trang_thai, don_gia_ban,
-    x=None, y=None, khu_vuc="Tầng 1"
-):
-    self.ma_ban = ma_ban
-    self.so_ghe = so_ghe
-    self.trang_thai = trang_thai
-    self.don_gia_ban = don_gia_ban
-    self.x = x
-    self.y = y
-    self.khu_vuc = khu_vuc
+    def __init__(
+       self, ma_ban, so_ghe, trang_thai, don_gia_ban,
+       x=None, y=None, khu_vuc="Tầng 1"
+    ):
+        self.ma_ban = ma_ban
+        self.so_ghe = so_ghe
+        self.trang_thai = trang_thai
+        self.don_gia_ban = don_gia_ban
+        self.x = x
+        self.y = y
+        self.khu_vuc = khu_vuc
 
     @property
     def ma_ban(self):
@@ -78,44 +78,45 @@ class Ban(ABC):
         if value < 0:
             raise ValueError("Don gia ban khong duoc am")
         self.__don_gia_ban = value
+
     @property
-def x(self):
-    return self.__x
+    def x(self):
+        return self.__x
 
-@x.setter
-def x(self, value):
-    if value is not None:
-        if not isinstance(value, int) or isinstance(value, bool):
-            raise TypeError("Toa do x phai la so nguyen")
-        if value < 0:
-            raise ValueError("Toa do x khong duoc am")
-    self.__x = value
-
-
-@property
-def y(self):
-    return self.__y
-
-@y.setter
-def y(self, value):
-    if value is not None:
-        if not isinstance(value, int) or isinstance(value, bool):
-            raise TypeError("Toa do y phai la so nguyen")
-        if value < 0:
-            raise ValueError("Toa do y khong duoc am")
-    self.__y = value
+    @x.setter
+    def x(self, value):
+        if value is not None:
+            if not isinstance(value, int) or isinstance(value, bool):
+               raise TypeError("Toa do x phai la so nguyen")
+            if value < 0:
+               raise ValueError("Toa do x khong duoc am")
+        self.__x = value
 
 
-@property
-def khu_vuc(self):
-    return self.__khu_vuc
+    @property
+    def y(self):
+        return self.__y
 
-@khu_vuc.setter
-def khu_vuc(self, value):
-    cac_khu_vuc = ("Tầng 1", "Tầng 2", "Phòng VIP")
-    if value not in cac_khu_vuc:
-        raise ValueError("Khu vuc khong hop le")
-    self.__khu_vuc = value
+    @y.setter
+    def y(self, value):
+        if value is not None:
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise TypeError("Toa do y phai la so nguyen")
+            if value < 0:
+                raise ValueError("Toa do y khong duoc am")
+        self.__y = value
+
+
+    @property
+    def khu_vuc(self):
+        return self.__khu_vuc
+
+    @khu_vuc.setter
+    def khu_vuc(self, value):
+        cac_khu_vuc = ("Tầng 1", "Tầng 2", "Phòng VIP")
+        if value not in cac_khu_vuc:
+            raise ValueError("Khu vuc khong hop le")
+        self.__khu_vuc = value
 
     @abstractmethod
     def tinh_tien_coc(self):

@@ -28,6 +28,7 @@ class CanvasBan(tk.Frame):
         super().__init__(master)
 
         self.quan_ly = quan_ly
+        self.master_dashboard = master
         self.on_dat_ban = on_dat_ban
         self.on_checkin = on_checkin
         self.on_thanh_toan = on_thanh_toan
@@ -175,6 +176,8 @@ class CanvasBan(tk.Frame):
 
             self.widgets[ban.ma_ban] = widget
             self.canvas_items[ban.ma_ban] = item
+
+            
 
             self._gan_su_kien_keo(widget)
             so_luong[khu_vuc] += 1

@@ -158,11 +158,18 @@ class QuanLyDatBan:
         ban = self.tim_ban_theo_ma(ma_ban)
         if not ban:
             raise ValueError(f"Không tìm thấy bàn có mã '{ma_ban}'!")
+        if ban.trang_thai in ["Bao tri", "Dang phuc vu"]:
+            raise ValueError(f"Bàn '{ma_ban}' hiện đang '{ban.trang_thai}', không thể đặt!")
         if self.kiem_tra_trung_lich(ma_ban, ngay_dat, gio_dat):
             raise ValueError(f"Bàn '{ma_ban}' đã có người đặt vào khung giờ {gio_dat} ngày {ngay_dat}!")
 
         khach = self.tim_khach_theo_sdt(sdt)
         if not khach:
+            ds_so = [
+                int(k.ma_kh[2:])
+                for k in self.ds_khach
+                if k.ma_kh.startswith("KH") and k.ma_kh[2:].isdigit()
+            ]
             ma_kh_moi = f"KH{len(self.ds_khach) + 1:02d}"
             khach = self.them_khach_hang_moi(ma_kh_moi, ten_kh, sdt, email)
 
