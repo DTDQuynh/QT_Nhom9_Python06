@@ -118,19 +118,13 @@ class PhieuDatBan:
 
         return tien_ban + self.tinh_tong_tien_mon()
 
-    def tinh_tien_coc_yeu_cau(self):
-        """Tính tiền cọc theo loại bàn và số lượng khách."""
-        tong_tien = self.tinh_tong_tien_phieu()
-
-        if isinstance(self.ban, BanVIP) or self.so_khach > 8:
-            ty_le_coc = 0.20
-        else:
-            ty_le_coc = 0.10
-
-        if self.khach_hang.no_show_flag:
-            ty_le_coc = max(ty_le_coc, 0.20)
-
-        return tong_tien * ty_le_coc
+   def tinh_tien_coc_yeu_cau(self):
+    """
+    Tính tiền cọc dựa trên loại bàn.
+    Bàn thường: 10% đơn giá bàn.
+    Bàn VIP: 20% đơn giá bàn + phụ phí VIP.
+    """
+    return float(self.ban.tinh_tien_coc())
 
     def tinh_thanh_toan_du_kien(self):
         return max(0, self.tinh_tong_tien_phieu() - self.tien_coc)
