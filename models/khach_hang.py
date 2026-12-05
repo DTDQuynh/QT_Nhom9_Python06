@@ -2,100 +2,127 @@ import re
 
 
 class KhachHang:
-    def __init__(self, ma_kh, ten_kh, sdt, email=""):
+    def __init__(
+        self,
+        ma_kh,
+        ten_kh,
+        sdt,
+        email="",
+        no_show_flag=False,
+        so_lan_no_show=0,
+        tong_chi_tieu=0.0,
+        mon_hay_goi=None,
+        ghi_chu_dac_biet=""
+    ):
         self.ma_kh = ma_kh
         self.ten_kh = ten_kh
         self.sdt = sdt
         self.email = email
 
-    # Kiem tra ma khach hang
+        self.no_show_flag = bool(no_show_flag)
+        self.so_lan_no_show = int(so_lan_no_show)
+        self.tong_chi_tieu = float(tong_chi_tieu)
+        self.mon_hay_goi = list(mon_hay_goi or [])
+        self.ghi_chu_dac_biet = str(ghi_chu_dac_biet)
+
+        if self.so_lan_no_show < 0:
+            raise ValueError("Số lần không đến không được âm!")
+
+        if self.tong_chi_tieu < 0:
+            raise ValueError("Tổng chi tiêu không được âm!")
+
     @property
     def ma_kh(self):
-        return self.__ma_kh
+        return self._ma_kh
 
     @ma_kh.setter
-    def ma_kh(self, ma_kh):
-        if not isinstance(ma_kh, str) or not ma_kh.strip():
-            raise ValueError("Ma khach hang khong duoc rong")
-        self.__ma_kh = ma_kh.strip()
+    def ma_kh(self, value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Mã khách hàng không được để trống!")
+        self._ma_kh = value.strip()
 
-    # Kiem tra ten khach hang
     @property
     def ten_kh(self):
-        return self.__ten_kh
+        return self._ten_kh
 
     @ten_kh.setter
-    def ten_kh(self, ten_kh):
-        if not isinstance(ten_kh, str) or not ten_kh.strip():
-            raise ValueError("Ten khach hang khong duoc rong")
-        self.__ten_kh = ten_kh.strip()
+    def ten_kh(self, value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Tên khách hàng không được để trống!")
+        self._ten_kh = value.strip()
 
-    # Kiem tra so dien thoai bang Regex
     @property
     def sdt(self):
-        return self.__sdt
+        return self._sdt
 
     @sdt.setter
-    def sdt(self, sdt):
-        sdt = str(sdt).strip()
+    def sdt(self, value):
+        value = str(value).strip()
 
-        if not re.fullmatch(r"0\d{9}", sdt):
-            raise ValueError(
-                "SDT phai co 10 chu so va bat dau bang 0"
-            )
+        if not re.fullmatch(r"0\d{9}", value):
+            raise ValueError("Số điện thoại phải có 10 chữ số và bắt đầu bằng 0!")
 
-        self.__sdt = sdt
+        self._sdt = value
 
-    # Kiem tra email bang Regex (cho phep rong "")
     @property
     def email(self):
-        return self.__email
+        return self._email
 
     @email.setter
-    def email(self, email):
-        if email is None:
-            self.__email = ""
-            return
+    def email(self, value):
+        value = str(value or "").strip()
 
-        if not isinstance(email, str):
-            raise ValueError("Email khong hop le")
+        if value and not re.fullmatch(
+            r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+            value
+        ):
+            raise ValueError("Email không đúng định dạng!")
 
-        email = email.strip()
+        self._email = value
 
-        # Cho phep bo trong email
-        if email == "":
-            self.__email = ""
-            return
+    def cap_nhat_no_show(self):
+        """Cập nhật khi khách không đến nhận bàn."""
+        self.so_lan_no_show += 1
+        self.no_show_flag = True
 
-        mau_email = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+    def tich_luy_doanh_thu(self, so_tien):
+        """Cộng số tiền khách đã chi tiêu."""
+        so_tien = float(so_tien)
 
-        if not re.fullmatch(mau_email, email):
-            raise ValueError("Email khong dung dinh dang")
+        if so_tien < 0:
+            raise ValueError("Số tiền chi tiêu không được âm!")
 
-        self.__email = email
+        self.tong_chi_tieu += so_tien
 
-    # Chuyen doi doi tuong thanh Dictionary de luu JSON
     def to_dict(self):
         return {
             "ma_kh": self.ma_kh,
             "ten_kh": self.ten_kh,
             "sdt": self.sdt,
             "email": self.email,
+            "no_show_flag": self.no_show_flag,
+            "so_lan_no_show": self.so_lan_no_show,
+            "tong_chi_tieu": self.tong_chi_tieu,
+            "mon_hay_goi": self.mon_hay_goi,
+            "ghi_chu_dac_biet": self.ghi_chu_dac_biet
         }
 
-    # Khoi tao lai doi tuong tu Dictionary (khi doc file JSON)
     @classmethod
     def from_dict(cls, data):
         return cls(
-            ma_kh=data.get("ma_kh", ""),
-            ten_kh=data.get("ten_kh", ""),
-            sdt=data.get("sdt", ""),
+            ma_kh=data["ma_kh"],
+            ten_kh=data["ten_kh"],
+            sdt=data["sdt"],
             email=data.get("email", ""),
+            no_show_flag=data.get("no_show_flag", False),
+            so_lan_no_show=data.get("so_lan_no_show", 0),
+            tong_chi_tieu=data.get("tong_chi_tieu", 0),
+            mon_hay_goi=data.get("mon_hay_goi", []),
+            ghi_chu_dac_biet=data.get("ghi_chu_dac_biet", "")
         )
 
     def __str__(self):
-        return f"{self.ma_kh} - {self.ten_kh} - {self.sdt} - {self.email}"
-
-    def __str__(self):
-        return f"{self.ma_kh} - {self.ten_kh} - {self.sdt} - {self.email}"
-
+        return (
+            f"{self.ma_kh} - {self.ten_kh} - "
+            f"{self.sdt} - {self.email}"
+        )
