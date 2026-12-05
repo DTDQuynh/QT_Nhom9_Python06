@@ -219,39 +219,35 @@ def save_khach_json(danh_sach_khach):
 
 def _chuyen_dict_sang_ban(data):
     if not isinstance(data, dict):
-        raise TypeError(
-            "Thông tin bàn phải là Dictionary."
-        )
+        raise TypeError("Thông tin bàn phải là Dictionary.")
 
     loai_ban = data.get("loai_ban")
 
-    try:
-        if loai_ban == "BanThuong":
-            return BanThuong(
-                data["ma_ban"],
-                data["so_ghe"],
-                data["trang_thai"],
-                data["don_gia_ban"]
-            )
-
-        if loai_ban == "BanVIP":
-            return BanVIP(
-                data["ma_ban"],
-                data["so_ghe"],
-                data["trang_thai"],
-                data["don_gia_ban"],
-                data["phu_phi"]
-            )
-
-        raise ValueError(
-            f"Loại bàn '{loai_ban}' không hợp lệ."
+    if loai_ban == "BanThuong":
+        return BanThuong(
+            data["ma_ban"],
+            data["so_ghe"],
+            data["trang_thai"],
+            data["don_gia_ban"],
+            x=data.get("x"),
+            y=data.get("y"),
+            khu_vuc=data.get("khu_vuc", "Tầng 1")
         )
 
-    except KeyError as loi:
-        raise ValueError(
-            f"Thiếu trường dữ liệu bàn: {loi}"
-        ) from loi
+    elif loai_ban == "BanVIP":
+        return BanVIP(
+            data["ma_ban"],
+            data["so_ghe"],
+            data["trang_thai"],
+            data["don_gia_ban"],
+            data.get("phu_phi", 0),
+            x=data.get("x"),
+            y=data.get("y"),
+            khu_vuc=data.get("khu_vuc", "Phòng VIP")
+        )
 
+    raise ValueError(f"Loại bàn không hợp lệ: {loai_ban}")
+    
 
 def load_phieu_json():
     du_lieu = _doc_danh_sach(FILE_PHIEU)
