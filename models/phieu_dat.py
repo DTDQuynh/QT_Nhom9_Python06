@@ -1,3 +1,4 @@
+
 import re
 from datetime import datetime
 
@@ -48,6 +49,9 @@ class PhieuDatBan:
         if not isinstance(so_khach, int) or isinstance(so_khach, bool) or so_khach <= 0:
             raise ValueError("Số khách phải là số nguyên dương!")
 
+        if so_khach > ban.so_ghe:
+            raise ValueError("Số khách vượt quá sức chứa của bàn!")
+
         self.ma_phieu = ma_phieu.strip()
         self.khach_hang = khach_hang
         self.ban = ban
@@ -80,7 +84,7 @@ class PhieuDatBan:
 
         try:
             datetime.strptime(self.gio_dat, "%H:%M")
-        except ValueError:
+        except (ValueError, TypeError):
             raise ValueError("Giờ đặt không hợp lệ!")
 
     def tinh_tong_tien_mon(self):
@@ -118,16 +122,18 @@ class PhieuDatBan:
 
         return tien_ban + self.tinh_tong_tien_mon()
 
-   def tinh_tien_coc_yeu_cau(self):
-    """
-    Tính tiền cọc dựa trên loại bàn.
-    Bàn thường: 10% đơn giá bàn.
-    Bàn VIP: 20% đơn giá bàn + phụ phí VIP.
-    """
-    return float(self.ban.tinh_tien_coc())
+    def tinh_tien_coc_yeu_cau(self):
+        """
+        Bàn thường: cọc 10% đơn giá bàn.
+        Bàn VIP: cọc 20% đơn giá bàn + phụ phí VIP.
+        """
+        return float(self.ban.tinh_tien_coc())
 
     def tinh_thanh_toan_du_kien(self):
-        return max(0, self.tinh_tong_tien_phieu() - self.tien_coc)
+        return max(
+            0,
+            self.tinh_tong_tien_phieu() - self.tien_coc
+        )
 
     def la_phieu_hop_le(self):
         """Kiểm tra ngày đặt trong tương lai và giờ hoạt động."""
@@ -140,15 +146,48 @@ class PhieuDatBan:
             if thoi_diem_dat <= datetime.now():
                 return False
 
-            gio_mo = datetime.strptime(self.GIO_MO_CUA, "%H:%M").time()
-            gio_dong = datetime.strptime(self.GIO_DONG_CUA, "%H:%M").time()
+            gio_mo = datetime.strptime(
+                self.GIO_MO_CUA, "%H:%M"
+            ).time()
 
-            gio_dat = datetime.strptime(self.gio_dat, "%H:%M").time()
+            gio_dong = datetime.strptime(
+                self.GIO_DONG_CUA, "%H:%M"
+            ).time()
+
+            gio_dat = datetime.strptime(
+                self.gio_dat, "%H:%M"
+            ).time()
 
             return gio_mo <= gio_dat <= gio_dong
 
         except (ValueError, TypeError):
             return False
+
+    def cap_nhat_trang_thai(self, trang_thai_moi):
+        if trang_thai_moi not in self.CAC_TRANG_THAI:
+            raise ValueError("Trạng thái phiếu không hợp lệ!")
+
+        trang_thai_cu = self.trang_thai_phieu
+        self.trang_thai_phieu = trang_thai_moi
+
+        if (
+            trang_thai_moi == "Huy/No-show"
+            and trang_thai_cu != "Huy/No-show"
+        ):
+            self.khach_hang.cap_nhat_no_show()
+
+    def them_mon_dat(self, mon):
+        if isinstance(mon, dict):
+            self.ds_mon_dat.append(mon)
+        else:
+            raise TypeError("Món đặt phải có dạng Dictionary!")
+
+    def hoan_tat_phieu(self):
+        if self.trang_thai_phieu != "Hoan tat":
+            self.trang_thai_phieu = "Hoan tat"
+            self.khach_hang.tich_luy_doanh_thu(
+                self.tinh_tong_tien_phieu()
+            )
 
     def to_dict(self):
         return {
