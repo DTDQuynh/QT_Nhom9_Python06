@@ -475,8 +475,9 @@ class CanvasBan(tk.Frame):
         return None
 
     def _bat_dau_keo(self, event):
-        """Bắt đầu kéo bàn."""
+    """Bắt đầu kéo bàn, bỏ qua thao tác nhấn đúp."""
 
+    if getattr(event, "num", None) == 1:
         ma_ban = self._tim_widget_ban(event)
 
         if ma_ban is None:
@@ -484,7 +485,7 @@ class CanvasBan(tk.Frame):
 
         ban = self.quan_ly.tim_ban_theo_ma(ma_ban)
 
-        if ban is None or ban.trang_thai == "Bao tri":
+        if ban is None or str(ban.trang_thai).strip().lower() == "bao tri":
             return
 
         item = self.canvas_items[ma_ban]
@@ -499,9 +500,7 @@ class CanvasBan(tk.Frame):
         )
 
         self.ban_dang_keo = ma_ban
-        self.vi_tri_keo = (
-            x, y, chuot_x, chuot_y
-        )
+        self.vi_tri_keo = (x, y, chuot_x, chuot_y)
 
     def _dang_keo(self, event):
         """Di chuyển bàn theo chuột."""
