@@ -10,7 +10,7 @@ class TableWidget(tk.Frame):
     Chức năng:
     - Hiển thị mã bàn, số ghế, đơn giá và trạng thái.
     - Thay đổi màu viền khi di chuột vào thẻ.
-    - Nhấn đúp để mở hộp thoại thông tin bàn.
+    - Nhấn đúp để mở chức năng tương ứng.
     - Hiển thị thời gian khách đã ngồi.
     - Đếm ngược thời gian đến giờ đặt bàn.
     - Cảnh báo khách trễ hẹn quá 15 phút.
@@ -28,6 +28,14 @@ class TableWidget(tk.Frame):
         "dang phuc vu": {
             "background": "#FFEBEE",
             "foreground": "#C62828"
+        },
+        "cho thanh toan": {
+            "background": "#E3F2FD",
+            "foreground": "#1565C0"
+        },
+        "dang don": {
+            "background": "#F3E5F5",
+            "foreground": "#7B1FA2"
         },
         "bao tri": {
             "background": "#EEEEEE",
@@ -53,7 +61,7 @@ class TableWidget(tk.Frame):
             highlightcolor="#2196F3",
             bd=0,
             padx=12,
-            pady=10,
+            pady=8,
             **kwargs
         )
 
@@ -71,6 +79,7 @@ class TableWidget(tk.Frame):
                 )
 
         self.ban = ban
+
         self.on_double_click = on_double_click
         self.on_double_click_callback = (
             on_double_click_callback or on_double_click
@@ -82,14 +91,13 @@ class TableWidget(tk.Frame):
         self.thoi_diem_check_in = self._chuyen_datetime(
             thoi_diem_check_in
         )
+
         self.thoi_diem_dat = self._chuyen_datetime(
             thoi_diem_dat
         )
 
-        status_key = self._lay_trang_thai()
-
         self.status_color = self.STATUS_COLORS.get(
-            status_key,
+            self._lay_trang_thai(),
             {
                 "background": "#EEEEEE",
                 "foreground": "#616161"
@@ -100,17 +108,22 @@ class TableWidget(tk.Frame):
         self._bind_events()
         self._cap_nhat_thoi_gian()
 
-        self.bind("<Destroy>", self._on_destroy, add="+")
+        self.bind(
+            "<Destroy>",
+            self._on_destroy,
+            add="+"
+        )
 
     def _lay_trang_thai(self):
         """Chuẩn hóa trạng thái bàn."""
+
         return " ".join(
             str(self.ban.trang_thai).strip().lower().split()
         )
 
     @staticmethod
     def _chuyen_datetime(gia_tri):
-        """Chuyển dữ liệu thời gian thành đối tượng datetime."""
+        """Chuyển dữ liệu thời gian thành datetime."""
 
         if gia_tri is None:
             return None
@@ -126,17 +139,16 @@ class TableWidget(tk.Frame):
         if not gia_tri:
             return None
 
-        # Thử định dạng ISO
         try:
             return datetime.fromisoformat(gia_tri)
         except ValueError:
             pass
 
-        # Thử định dạng ngày giờ thông thường
         cac_dinh_dang = (
             "%d/%m/%Y %H:%M",
             "%d/%m/%Y %H:%M:%S",
-            "%Y-%m-%d %H:%M"
+            "%Y-%m-%d %H:%M",
+            "%Y-%m-%d %H:%M:%S"
         )
 
         for dinh_dang in cac_dinh_dang:
@@ -152,37 +164,47 @@ class TableWidget(tk.Frame):
 
     def _format_price(self):
         """Định dạng đơn giá bàn."""
+
         return f"{self.ban.don_gia_ban:,.0f} đ"
 
     def _create_widgets(self):
-        """Tạo các thành phần hiển thị trên thẻ bàn."""
+        """Tạo các thành phần trên thẻ bàn."""
 
         self.lbl_ma_ban = tk.Label(
             self,
             text=f"BÀN {self.ban.ma_ban}",
-            font=("Arial", 14, "bold"),
+            font=("Arial", 13, "bold"),
             bg="white",
             fg="#263238"
         )
-        self.lbl_ma_ban.pack(anchor="w", pady=(0, 8))
+        self.lbl_ma_ban.pack(
+            anchor="w",
+            pady=(0, 5)
+        )
 
         self.lbl_so_ghe = tk.Label(
             self,
             text=f"Số ghế: {self.ban.so_ghe}",
-            font=("Arial", 11),
+            font=("Arial", 10),
             bg="white",
             fg="#455A64"
         )
-        self.lbl_so_ghe.pack(anchor="w", pady=3)
+        self.lbl_so_ghe.pack(
+            anchor="w",
+            pady=2
+        )
 
         self.lbl_don_gia = tk.Label(
             self,
             text=f"Đơn giá: {self._format_price()}",
-            font=("Arial", 11),
+            font=("Arial", 10),
             bg="white",
             fg="#455A64"
         )
-        self.lbl_don_gia.pack(anchor="w", pady=3)
+        self.lbl_don_gia.pack(
+            anchor="w",
+            pady=2
+        )
 
         self.lbl_trang_thai = tk.Label(
             self,
@@ -190,24 +212,23 @@ class TableWidget(tk.Frame):
             font=("Arial", 10, "bold"),
             bg=self.status_color["background"],
             fg=self.status_color["foreground"],
-            padx=8,
-            pady=5
+            padx=6,
+            pady=4
         )
         self.lbl_trang_thai.pack(
             anchor="w",
-            pady=(8, 0),
+            pady=(6, 0),
             fill="x"
         )
 
-        # Khu vực hiển thị thời gian và cảnh báo
         self.lbl_thoi_gian = tk.Label(
             self,
             text="",
-            font=("Arial", 10, "bold"),
+            font=("Arial", 9, "bold"),
             bg="white",
             fg="#455A64",
             justify="left",
-            wraplength=190
+            wraplength=155
         )
 
     def _bind_events(self):
@@ -228,11 +249,13 @@ class TableWidget(tk.Frame):
                 self._on_mouse_enter,
                 add="+"
             )
+
             widget.bind(
                 "<Leave>",
                 self._on_mouse_leave,
                 add="+"
             )
+
             widget.bind(
                 "<Double-Button-1>",
                 self._on_double_click,
@@ -241,7 +264,7 @@ class TableWidget(tk.Frame):
 
     @staticmethod
     def _format_khoang_thoi_gian(so_giay):
-        """Đổi số giây thành giờ, phút."""
+        """Đổi số giây thành giờ và phút."""
 
         so_giay = max(0, int(so_giay))
 
@@ -254,65 +277,74 @@ class TableWidget(tk.Frame):
         return f"{phut} phút"
 
     def _cap_nhat_thoi_gian(self):
-        """Cập nhật thời gian khách ngồi hoặc thời gian đặt bàn."""
+        """Cập nhật thời gian ngồi hoặc thời gian đặt bàn."""
 
         if not self.winfo_exists():
             return
 
+        # Hủy bộ hẹn giờ cũ để tránh tạo nhiều lịch cập nhật
+        if self._timer_id is not None:
+            try:
+                self.after_cancel(self._timer_id)
+            except tk.TclError:
+                pass
+
+            self._timer_id = None
+
         trang_thai = self._lay_trang_thai()
+
         hien_thi = ""
         mau_chu = "#455A64"
 
         bay_gio = datetime.now()
 
-        # Trường hợp khách đang sử dụng bàn
-        if (
-            trang_thai == "dang phuc vu"
-            and self.thoi_diem_check_in is not None
-        ):
-            so_giay = (
-                bay_gio - self.thoi_diem_check_in
-            ).total_seconds()
+        # Bàn đang phục vụ
+        if trang_thai == "dang phuc vu":
 
-            hien_thi = (
-                "Thời gian đã ngồi: "
-                + self._format_khoang_thoi_gian(so_giay)
-            )
+            if self.thoi_diem_check_in is not None:
+                so_giay = (
+                    bay_gio - self.thoi_diem_check_in
+                ).total_seconds()
 
-            mau_chu = "#C62828"
-
-        # Trường hợp bàn đã được đặt
-        elif (
-            trang_thai == "da dat"
-            and self.thoi_diem_dat is not None
-        ):
-            so_giay = (
-                self.thoi_diem_dat - bay_gio
-            ).total_seconds()
-
-            if so_giay > 0:
                 hien_thi = (
-                    "Còn "
+                    "Đã ngồi: "
                     + self._format_khoang_thoi_gian(so_giay)
-                    + " đến giờ đặt"
                 )
 
-                mau_chu = "#F9A825"
+                mau_chu = "#C62828"
 
-            else:
-                so_phut_tre = abs(so_giay) / 60
+        # Bàn đã đặt
+        elif trang_thai == "da dat":
 
-                if so_phut_tre > 15:
+            if self.thoi_diem_dat is not None:
+                so_giay = (
+                    self.thoi_diem_dat - bay_gio
+                ).total_seconds()
+
+                if so_giay > 0:
                     hien_thi = (
-                        "CẢNH BÁO: Khách trễ hẹn "
-                        f"{int(so_phut_tre)} phút!"
+                        "Còn "
+                        + self._format_khoang_thoi_gian(so_giay)
+                        + " đến giờ hẹn"
                     )
-                    mau_chu = "#D32F2F"
-                else:
-                    hien_thi = (
-                        "Khách đã đến giờ đặt bàn"
-                    )
+
                     mau_chu = "#F9A825"
+
+                else:
+                    so_phut_tre = abs(so_giay) / 60
+
+                    if so_phut_tre > 15:
+                        hien_thi = (
+                            "⚠ TRỄ HẸN 15P\n"
+                            f"Đã trễ {int(so_phut_tre)} phút"
+                        )
+
+                        mau_chu = "#D32F2F"
+
+                    else:
+                        hien_thi = "Đã đến giờ hẹn"
+
+                        mau_chu = "#F9A825"
 
         if hien_thi:
             self.lbl_thoi_gian.configure(
@@ -323,9 +355,10 @@ class TableWidget(tk.Frame):
             if not self.lbl_thoi_gian.winfo_manager():
                 self.lbl_thoi_gian.pack(
                     anchor="w",
-                    pady=(8, 0),
+                    pady=(5, 0),
                     fill="x"
                 )
+
         else:
             self.lbl_thoi_gian.pack_forget()
 
@@ -340,7 +373,7 @@ class TableWidget(tk.Frame):
         thoi_diem_check_in=None,
         thoi_diem_dat=None
     ):
-        """Cho phép cập nhật thời gian từ CanvasBan."""
+        """Cập nhật thời gian từ CanvasBan."""
 
         self.thoi_diem_check_in = self._chuyen_datetime(
             thoi_diem_check_in
@@ -353,16 +386,18 @@ class TableWidget(tk.Frame):
         self._cap_nhat_thoi_gian()
 
     def _on_mouse_enter(self, event):
-        """Xử lý khi chuột đi vào thẻ bàn."""
+        """Khi chuột đi vào thẻ bàn."""
+
         self._is_hovered = True
         self._update_border()
 
     def _on_mouse_leave(self, event):
-        """Kiểm tra vị trí chuột trước khi bỏ hiệu ứng hover."""
+        """Kiểm tra vị trí chuột trước khi bỏ hover."""
+
         self.after_idle(self._check_hover)
 
     def _check_hover(self):
-        """Tránh mất hiệu ứng khi chuột di chuyển giữa các thành phần."""
+        """Kiểm tra chuột còn nằm trong thẻ bàn không."""
 
         if not self.winfo_exists():
             return
@@ -385,7 +420,7 @@ class TableWidget(tk.Frame):
         self._update_border()
 
     def _update_border(self):
-        """Cập nhật màu viền theo trạng thái hover."""
+        """Cập nhật màu viền khi hover."""
 
         if self._is_hovered:
             self.configure(
@@ -399,11 +434,11 @@ class TableWidget(tk.Frame):
             )
 
     def _on_double_click(self, event):
-        """Xử lý sự kiện nhấn đúp."""
+        """Xử lý nhấn đúp."""
 
         callback = (
-            getattr(self, "on_double_click_callback", None)
-            or getattr(self, "on_double_click", None)
+            self.on_double_click_callback
+            or self.on_double_click
         )
 
         if callback:
