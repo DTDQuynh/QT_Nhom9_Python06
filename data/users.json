@@ -1,20 +1,14 @@
 [
     {
-        "ten_dang_nhap": "admin",
-        "ho_ten": "admin",
-        "mat_khau": "123456",
-        "vai_tro": "Admin"
-    },
-    {
         "ten_dang_nhap": "quanly01",
         "ho_ten": "quanly01",
-        "mat_khau": "admin123",
-        "vai_tro": "Quản lý"
+        "mat_khau": "quanly",
+        "vai_tro": "QuanLy"
     },
     {
         "ten_dang_nhap": "letan01",
         "ho_ten": "letan01",
         "mat_khau": "letan123",
-        "vai_tro": "Lễ tân"
+        "vai_tro": "LeTan"
     }
 ]

@@ -340,10 +340,19 @@ def load_users_json():
                     "Mỗi tài khoản phải là Dictionary."
                 )
 
+            ten_dang_nhap = item.get("ten_dang_nhap") 
+            mat_khau = item.get("mat_khau")
+            ho_ten = item.get("ho_ten", ten_dang_nhap)
+            vai_tro = item.get("vai_tro") or item.get("vai-tro") or "PhucVu"
+
+            if not ten_dang_nhap or not mat_khau: 
+                raise ValueError("Thiếu tên đăng nhập hoặc mật khẩu.")
+
             user = NguoiDung(
-                item["ten_dang_nhap"],
-                item["mat_khau"],
-                item["vai_tro"]
+                ten_dang_nhap=ten_dang_nhap, 
+                mat_khau=mat_khau, 
+                ho_ten=ho_ten, 
+                vai_tro=vai_tro
             )
 
             danh_sach_users.append(user)
@@ -355,13 +364,17 @@ def load_users_json():
             ) from loi
 
     if not danh_sach_users:
-        admin = _tao_admin_mac_dinh()
-        danh_sach_users.append(admin)
-
+        quan_ly_mac_dinh = NguoiDung( 
+            ten_dang_nhap="quanly01", 
+            mat_khau="quanly123", 
+            ho_ten="Quản Lý Mặc Định", 
+            vai_tro="QuanLy" 
+            ) 
+        danh_sach_users.append(quan_ly_mac_dinh) 
         save_users_json(danh_sach_users)
 
         print(
-            "Đã tạo tài khoản Admin mặc định: admin / 123456."
+            "Đã tạo tài khoản Quản lý mặc định: ten_dang_nhap:quanly01, mat_khau:quanly123."
         )
 
     return danh_sach_users

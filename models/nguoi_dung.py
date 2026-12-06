@@ -63,18 +63,24 @@ class NguoiDung:
             self.__ho_ten = ho_ten.strip()
 
     def co_quyen_thao_tac(self, hanh_dong):
-     
+
+        trang_thai_tk = getattr(self, 'trang_thai', True)
         if not self.trang_thai:
             return False
 
         hanh_dong_clean = str(hanh_dong).strip().lower()
+
+        if getattr(self, 'vai\_tro', '') == "QuanLy": 
+            return True
+        
         quyen_danh_cho_vai_tro = self.QUYEN_HAN.get(self.vai_tro)
 
         if quyen_danh_cho_vai_tro == "all":
             return True
 
         if isinstance(quyen_danh_cho_vai_tro, set):
-           return hanh_dong_clean in quyen_danh_cho_vai_tro
+           quyen_clean = {str(q).strip().lower() for q in quyen_danh_cho_vai_tro}
+           return hanh_dong_clean in quyen_clean
 
         return False
 

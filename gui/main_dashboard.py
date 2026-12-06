@@ -177,7 +177,7 @@ class MainDashboard(tk.Frame):
         self.man_hinh_khach_hang.pack(fill=tk.BOTH, expand=True)
 
     def hien_thi_thong_ke(self):
-        if self.nguoi_dung.vai_tro not in ["Admin", "Quản lý"]:
+        if getattr(self.nguoi_dung, 'vai_tro', '') != "QuanLy":
             messagebox.showwarning(
                 "Phân quyền",
                 "Chỉ tài khoản Quản lý hoặc Admin mới được xem thống kê!"
@@ -194,8 +194,8 @@ class MainDashboard(tk.Frame):
 
     # Chuc nang tao tai khoan moi (danh cho Quan ly / Admin)
     def hien_thi_quan_ly_tai_khoan(self):
-        if self.nguoi_dung.vai_tro not in ["Admin", "Quản lý"]:
-            messagebox.showwarning("Phân quyền", "Chỉ tài khoản Quản lý hoặc Admin mới có quyền quản lý tài khoản!")
+        if getattr(self.nguoi_dung, 'vai_tro', '') != "QuanLy":
+            messagebox.showwarning("Phân quyền", "Chỉ tài khoản Quản lý mới có quyền truy cập chức năng này!")
             return
 
         self.xoa_noi_dung_cu()
@@ -237,7 +237,8 @@ class MainDashboard(tk.Frame):
         entry_new_pass.grid(row=0, column=3, padx=5, pady=5)
 
         tk.Label(form_frame, text="Vai trò:", font=config.FONT_BODY, bg=config.COLOR_CARD).grid(row=0, column=4, sticky="w", padx=(15, 5), pady=5)
-        combo_role = ttk.Combobox(form_frame, values=["Lễ tân", "Quản lý", "Admin"], state="readonly", font=config.FONT_BODY, width=15)
+        danh_sach_vai_tro = ["LeTan", "ThuNgan", "PhucVu", "QuanLy"]
+        combo_role = ttk.Combobox(form_frame, values=danh_sach_vai_tro, state="readonly", font=config.FONT_BODY, width=15)
         combo_role.set("Lễ tân")
         combo_role.grid(row=0, column=5, padx=5, pady=5)
 
