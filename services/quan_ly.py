@@ -408,6 +408,8 @@ class QuanLyDatBan:
         if phieu.ban.trang_thai != "Da dat":
             raise ValueError(f"Bàn '{phieu.ban.ma_ban}' hiện không ở trạng thái 'Da dat'!")
 
+        phieu.trang_thai = "Dang phuc vu"
+        setattr(phieu, "trang_thai_phieu", "Dang phuc vu")
         self._cap_nhat_trang_thai_cum_ban(phieu, "Dang phuc vu")
         self.luu_tat_ca_du_lieu()
         return True
@@ -421,14 +423,19 @@ class QuanLyDatBan:
         self.luu_tat_ca_du_lieu()
         return True
 
-    def huy_phieu_dat(self, ma_phieu):
+    def huy_phieu_dat(self, ma_phieu, la_no_show=False):
         phieu = self.tim_phieu_theo_ma(ma_phieu)
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
 
         self._cap_nhat_trang_thai_cum_ban(phieu, "Trong")
-        phieu.trang_thai = "Da huy"
-        self.ds_phieu.remove(phieu)
+        trang_thai_huy = "Bung keo" if la_no_show else "Da huy"
+        phieu.trang_thai = trang_thai_huy
+        setattr(phieu, "trang_thai_phieu", trang_thai_huy)
+        if la_no_show:
+            setattr(phieu.khach_hang, "no_show_flag", True)
+
+        # KHÔNG gọi self.ds_phieu.remove(phieu) để giữ lại lịch sử thống kê
         self.luu_tat_ca_du_lieu()
         return True
 
@@ -450,14 +457,16 @@ class QuanLyDatBan:
         self.luu_tat_ca_du_lieu()
         return True
 
-    def thanh_toan_phieu(self, ma_phieu):
+    def thanh_toan_phieu(self, ma_phieu, phuong_thuc_tt="Tien mat"):
         phieu = self.tim_phieu_theo_ma(ma_phieu)
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
 
         so_tien_con_tra = phieu.tinh_thanh_toan_du_kien()
         setattr(phieu, 'da_thanh_toan', True)
+        setattr(phieu, 'phuong_thuc_tt', phuong_thuc_tt)
         phieu.trang_thai = "Da thanh toan"
+        setattr(phieu, 'trang_thai_phieu', "Da thanh toan")
         self._cap_nhat_trang_thai_cum_ban(phieu, "Dang don")
 
         self.luu_tat_ca_du_lieu()
@@ -529,13 +538,134 @@ class QuanLyDatBan:
             "ty_le_da_dat": (dem["Da dat"] / tong_so_ban) * 100
         }
 
-    def thong_ke_doanh_thu(self):
-        tong_tien_coc = sum(getattr(p, 'tien_coc', 0) for p in self.ds_phieu)
-        tong_gia_tri_phieu = sum(
-            p.tinh_tong_tien_phieu() for p in self.ds_phieu if hasattr(p, 'tinh_tong_tien_phieu')
-        )
+    def thong_ke_doanh_thu(self, ds_phieu_loc=None):
+        nguon_du_lieu = ds_phieu_loc if ds_phieu_loc is not None else self.ds_phieu
+
+        doanh_thu_thuc_thu = 0.0
+        tien_coc_dang_giu = 0.0
+        tien_coc_phat_no_show = 0.0
+        so_phieu_hoan_thanh = 0
+        so_phieu_huy_no_show = 0
+
+        for p in nguon_du_lieu:
+            tt = getattr(p, "trang_thai", getattr(p, "trang_thai_phieu", ""))
+            coc = float(getattr(p, "tien_coc", 0.0))
+
+            if getattr(p, "da_thanh_toan", False) or tt in ("Da thanh toan", "Hoan tat"):
+                doanh_thu_thuc_thu += p.tinh_tong_tien_phieu()
+                so_phieu_hoan_thanh += 1
+            elif tt in ("Da dat", "Da xac nhan", "Dang phuc vu"):
+                tien_coc_dang_giu += coc
+            elif tt in ("Da huy", "Bung keo", "Huy/No-show"):
+                so_phieu_huy_no_show += 1
+                if tt in ("Bung keo", "Huy/No-show"):
+                    tien_coc_phat_no_show += coc
+
+        tong_phieu = len(nguon_du_lieu)
+        ty_le_huy = (so_phieu_huy_no_show / tong_phieu * 100) if tong_phieu > 0 else 0.0
+
         return {
-            "tong_so_phieu": len(self.ds_phieu),
-            "tong_tien_coc": tong_tien_coc,
-            "tong_gia_tri_phieu": tong_gia_tri_phieu
+            "tong_so_phieu": tong_phieu,
+            "so_phieu_hoan_thanh": so_phieu_hoan_thanh,
+            "so_phieu_huy_no_show": so_phieu_huy_no_show,
+            "ty_le_huy": ty_le_huy,
+            "doanh_thu_thuc_thu": doanh_thu_thuc_thu,
+            "tien_coc_dang_giu": tien_coc_dang_giu,
+            "tien_coc_phat_no_show": tien_coc_phat_no_show,
+            # Giữ lại 2 key cũ để không làm lỗi giao_dien_console.py nếu có gọi
+            "tong_tien_coc": tien_coc_dang_giu,
+            "tong_gia_tri_phieu": doanh_thu_thuc_thu
+        }
+
+    def thong_ke_chi_tiet(self, ds_phieu_loc=None):
+        nguon_du_lieu = ds_phieu_loc if ds_phieu_loc is not None else self.ds_phieu
+
+        khung_gio = {
+            "Sáng (08:00-11:00)": 0,
+            "Trưa (11:00-14:00)": 0,
+            "Chiều (14:00-17:00)": 0,
+            "Tối (17:00-22:00)": 0
+        }
+        nguon_khach = {"Dat truoc": 0, "Walk-in": 0}
+        ds_hoa_don = []
+        thong_ke_mon = {}
+        thong_ke_ban = {}
+
+        for p in nguon_du_lieu:
+            tt = getattr(p, "trang_thai", getattr(p, "trang_thai_phieu", ""))
+            if tt in ("Da huy", "Bung keo", "Huy/No-show"):
+                continue
+
+            # 1. Phân loại nguồn khách
+            nk = getattr(p, "nguon_khach", "Dat truoc")
+            if nk == "Walk-in":
+                nguon_khach["Walk-in"] += 1
+            else:
+                nguon_khach["Dat truoc"] += 1
+
+            # 2. Thống kê khung giờ cao điểm
+            try:
+                gio = int(str(p.gio_dat).strip().split(":")[0])
+                if 8 <= gio < 11:
+                    khung_gio["Sáng (08:00-11:00)"] += 1
+                elif 11 <= gio < 14:
+                    khung_gio["Trưa (11:00-14:00)"] += 1
+                elif 14 <= gio < 17:
+                    khung_gio["Chiều (14:00-17:00)"] += 1
+                else:
+                    khung_gio["Tối (17:00-22:00)"] += 1
+            except (ValueError, IndexError):
+                pass
+
+            # 3. Chỉ tính hóa đơn, top món & doanh thu bàn trên các phiếu đã thanh toán
+            if getattr(p, "da_thanh_toan", False) or tt in ("Da thanh toan", "Hoan tat"):
+                tien_mon = p.tinh_tong_tien_mon()
+                tong_bill = p.tinh_tong_tien_phieu()
+                phu_phi_vip = float(getattr(p.ban, "phu_phi", 0.0))
+                tien_ban_goc = float(getattr(p.ban, "don_gia_ban", 0.0)) + phu_phi_vip
+                coc = float(getattr(p, "tien_coc", 0.0))
+                thu_them = max(0.0, tong_bill - coc)
+
+                loai_ban = "VIP" if (p.ban.__class__.__name__ == "BanVIP" or phu_phi_vip > 0) else "Thường"
+                pttt = getattr(p, "phuong_thuc_tt", "") or "Tiền mặt"
+
+                ds_hoa_don.append({
+                    "ma_phieu": p.ma_phieu,
+                    "thoi_gian": f"{p.ngay_dat} {p.gio_dat}",
+                    "khach_hang": f"{p.khach_hang.ten_kh} ({p.khach_hang.sdt})",
+                    "ban": f"{p.ban.ma_ban} ({loai_ban})",
+                    "tien_mon": tien_mon,
+                    "phi_ban_vip": tien_ban_goc,
+                    "tien_coc": coc,
+                    "thu_them": thu_them,
+                    "tong_thuc_thu": tong_bill,
+                    "pttt": pttt
+                })
+
+                # Cộng dồn doanh thu theo từng bàn
+                ma_b = p.ban.ma_ban
+                if ma_b not in thong_ke_ban:
+                    thong_ke_ban[ma_b] = {"ma_ban": ma_b, "loai": loai_ban, "so_luot": 0, "doanh_thu": 0.0}
+                thong_ke_ban[ma_b]["so_luot"] += 1
+                thong_ke_ban[ma_b]["doanh_thu"] += tong_bill
+
+                # Cộng dồn Top món ăn bán chạy
+                for mon in getattr(p, "ds_mon_dat", []):
+                    ten_m = mon.get("ten_mon", "Món khác")
+                    sl = int(mon.get("so_luong", 1))
+                    tt_mon = float(mon.get("thanh_tien", mon.get("don_gia", 0) * sl))
+                    if ten_m not in thong_ke_mon:
+                        thong_ke_mon[ten_m] = {"ten_mon": ten_m, "so_luong": 0, "doanh_thu": 0.0}
+                    thong_ke_mon[ten_m]["so_luong"] += sl
+                    thong_ke_mon[ten_m]["doanh_thu"] += tt_mon
+
+        top_mon = sorted(thong_ke_mon.values(), key=lambda x: x["so_luong"], reverse=True)
+        hieu_suat_ban = sorted(thong_ke_ban.values(), key=lambda x: x["doanh_thu"], reverse=True)
+
+        return {
+            "khung_gio": khung_gio,
+            "nguon_khach": nguon_khach,
+            "ds_hoa_don": ds_hoa_don,
+            "top_mon": top_mon,
+            "hieu_suat_ban": hieu_suat_ban
         }

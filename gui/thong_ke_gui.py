@@ -6,10 +6,23 @@ from datetime import datetime
 
 class ThongKeGUI(tk.Frame):
     MAU_TRANG_THAI = {
-        "Trong": "#4CAF50",
-        "Da dat": "#FFC107",
-        "Dang phuc vu": "#F44336",
-        "Bao tri": "#9E9E9E"
+        "Trong": "#4CAF50",          # Xanh lá
+        "Cho coc": "#FF9800",        # Cam
+        "Da dat": "#FFC107",         # Vàng
+        "Dang phuc vu": "#F44336",   # Đỏ
+        "Cho thanh toan": "#9C27B0", # Tím
+        "Dang don": "#2196F3",       # Xanh dương
+        "Bao tri": "#9E9E9E"         # Xám
+    }
+
+    TEN_TRANG_THAI = {
+        "Trong": "Bàn trống",
+        "Cho coc": "Chờ cọc",
+        "Da dat": "Đã đặt",
+        "Dang phuc vu": "Đang phục vụ",
+        "Cho thanh toan": "Chờ thanh toán",
+        "Dang don": "Đang dọn dẹp",
+        "Bao tri": "Bảo trì"
     }
 
     THOI_GIAN_CAP_NHAT = 2000
@@ -359,22 +372,21 @@ class ThongKeGUI(tk.Frame):
             y += 55
 
     def _ve_bieu_do_tien(self, ds_phieu):
-        """Vẽ tổng tiền cọc theo từng ngày trong tuần."""
-
+        """Vẽ tổng doanh thu thực thu theo từng ngày trong tuần."""
         self.canvas_tien.delete("all")
-
-        tien_theo_thu = {
-            thu: 0 for thu in self.THU_TRONG_TUAN
-        }
+        tien_theo_thu = {thu: 0.0 for thu in self.THU_TRONG_TUAN}
 
         for p in ds_phieu:
-            ngay = self._chuyen_ngay(p.ngay_dat)
+            tt = getattr(p, "trang_thai", getattr(p, "trang_thai_phieu", ""))
+            if not (getattr(p, "da_thanh_toan", False) or tt in ("Da thanh toan", "Hoan tat")):
+                continue
 
+            ngay = self._chuyen_ngay(p.ngay_dat)
             if ngay is None:
                 continue
 
             thu = self.THU_TRONG_TUAN[ngay.weekday()]
-            tien_theo_thu[thu] += p.tien_coc
+            tien_theo_thu[thu] += p.tinh_tong_tien_phieu()
 
         gia_tri_lon_nhat = max(
             tien_theo_thu.values(),
@@ -428,75 +440,68 @@ class ThongKeGUI(tk.Frame):
             y += 38
 
     def cap_nhat_thong_ke(self):
-        """Lấy dữ liệu Backend và áp dụng bộ lọc."""
-
+        """Lấy dữ liệu Backend đã chuẩn hóa và cập nhật lên giao diện."""
         try:
-            # Luôn lấy trạng thái bàn mới nhất từ Backend.
+            # 1. Lấy tỷ lệ trạng thái bàn hiện tại
             tk_ban = self.quan_ly.thong_ke_ty_le_ban()
-
-            # Gọi hàm thống kê doanh thu của Backend.
-            tk_doanh_thu = self.quan_ly.thong_ke_doanh_thu()
-
             tong_ban = tk_ban["tong_so_ban"]
             so_luong = tk_ban["so_luong"]
 
-            # Lọc phiếu theo thời gian người dùng chọn.
+            # 2. Lọc phiếu theo bộ lọc ngày/tháng trước, sau đó mới tính doanh thu
             ds_phieu_loc = self._lay_phieu_theo_bo_loc()
+            tk_doanh_thu = self.quan_ly.thong_ke_doanh_thu(ds_phieu_loc)
 
-            tong_phieu = len(ds_phieu_loc)
-            tong_tien_coc = sum(
-                p.tien_coc for p in ds_phieu_loc
-            )
-            tong_gia_tri = sum(
-                p.tinh_tong_tien_phieu()
-                for p in ds_phieu_loc
-            )
+            # Tính tỷ lệ bàn đang có khách/đã giữ chỗ
+            so_ban_ban = tong_ban - so_luong.get("Trong", 0)
+            ty_le_lap_day = (so_ban_ban / tong_ban * 100) if tong_ban > 0 else 0.0
 
-            # Xóa các thẻ cũ.
+            # 3. Xóa các thẻ cũ và vẽ lại 4 thẻ KPI chuẩn nghiệp vụ
             for widget in self.khung_the.winfo_children():
                 widget.destroy()
 
             cac_the = [
-                ("Tổng số bàn", tong_ban, "#34495E"),
-                ("Bàn trống", so_luong.get("Trong", 0), "#27AE60"),
-                ("Bàn đã đặt", so_luong.get("Da dat", 0), "#F39C12"),
-                ("Đang phục vụ", so_luong.get("Dang phuc vu", 0), "#E74C3C"),
-                ("Số phiếu theo bộ lọc", tong_phieu, "#2980B9"),
-                ("Tổng tiền cọc", self._dinh_dang_tien(tong_tien_coc), "#16A085")
+                (
+                    "Doanh thu thực thu",
+                    self._dinh_dang_tien(tk_doanh_thu["doanh_thu_thuc_thu"]),
+                    "#16A085"
+                ),
+                (
+                    "Tiền cọc đang giữ",
+                    self._dinh_dang_tien(tk_doanh_thu["tien_coc_dang_giu"]),
+                    "#F39C12"
+                ),
+                (
+                    "Tỷ lệ lấp đầy bàn",
+                    f"{ty_le_lap_day:.1f}% ({so_ban_ban}/{tong_ban})",
+                    "#2980B9"
+                ),
+                (
+                    "Tỷ lệ Hủy / No-show",
+                    f"{tk_doanh_thu['ty_le_huy']:.1f}% ({tk_doanh_thu['so_phieu_huy_no_show']} đơn)",
+                    "#E74C3C"
+                )
             ]
 
             for index, (ten, gia_tri, mau) in enumerate(cac_the):
-                the = self._tao_the_thong_ke(
-                    ten,
-                    gia_tri,
-                    mau
-                )
+                the = self._tao_the_thong_ke(ten, gia_tri, mau)
+                the.grid(row=0, column=index, padx=6, sticky="nsew")
+                self.khung_the.grid_columnconfigure(index, weight=1)
 
-                the.grid(
-                    row=0,
-                    column=index,
-                    padx=4,
-                    sticky="nsew"
-                )
-
-                self.khung_the.grid_columnconfigure(
-                    index,
-                    weight=1
-                )
-
+            # 4. Vẽ lại 2 biểu đồ với dữ liệu đã lọc
             self._ve_bieu_do_trang_thai(so_luong)
             self._ve_bieu_do_tien(ds_phieu_loc)
 
+            # 5. Cập nhật thanh ghi chú tóm tắt phía dưới
             so_bao_tri = so_luong.get("Bao tri", 0)
+            so_hoan_thanh = tk_doanh_thu["so_phieu_hoan_thanh"]
+            tien_phat_coc = self._dinh_dang_tien(tk_doanh_thu["tien_coc_phat_no_show"])
 
             self.lbl_ghi_chu.config(
                 fg="#455A64",
                 text=(
-                    f"Bàn bảo trì: {so_bao_tri} bàn | "
-                    f"Tổng giá trị phiếu dự kiến theo bộ lọc: "
-                    f"{self._dinh_dang_tien(tong_gia_tri)} | "
-                    "Doanh thu thực tế đã thanh toán chưa được "
-                    "phân loại trong dữ liệu Backend hiện tại."
+                    f"Đơn đã thanh toán: {so_hoan_thanh} phiếu | "
+                    f"Cọc giữ lại do No-show: {tien_phat_coc} | "
+                    f"Bàn đang bảo trì: {so_bao_tri} bàn"
                 )
             )
 

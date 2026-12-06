@@ -9,9 +9,13 @@ from models.khach_hang import KhachHang
 class PhieuDatBan:
     CAC_TRANG_THAI = (
         "Cho coc",
+        "Da dat",
         "Da xac nhan",
         "Dang phuc vu",
+        "Da thanh toan",
         "Hoan tat",
+        "Da huy",
+        "Bung keo",
         "Huy/No-show"
     )
 
@@ -27,9 +31,11 @@ class PhieuDatBan:
         gio_dat,
         ds_mon_dat=None,
         tien_coc=None,
-        trang_thai_phieu="Da xac nhan",
+        trang_thai_phieu="Da dat",
         so_khach=2,
-        ma_qr_coc=None
+        ma_qr_coc=None,
+        nguon_khach="Dat truoc",
+        phuong_thuc_tt=""
     ):
         if not isinstance(ma_phieu, str) or not ma_phieu.strip():
             raise ValueError("Mã phiếu không được để trống!")
@@ -60,8 +66,11 @@ class PhieuDatBan:
         self.ds_mon_dat = ds_mon_dat or []
 
         self.trang_thai_phieu = trang_thai_phieu
+        self.trang_thai = trang_thai_phieu  # Đồng bộ tên biến với services/quan_ly.py
         self.so_khach = so_khach
         self.ma_qr_coc = ma_qr_coc
+        self.nguon_khach = nguon_khach
+        self.phuong_thuc_tt = phuong_thuc_tt
 
         self._kiem_tra_dinh_dang_ngay_gio()
 
@@ -198,9 +207,12 @@ class PhieuDatBan:
             "gio_dat": self.gio_dat,
             "ds_mon_dat": self.ds_mon_dat,
             "tien_coc": self.tien_coc,
-            "trang_thai_phieu": self.trang_thai_phieu,
+            "trang_thai_phieu": getattr(self, "trang_thai", self.trang_thai_phieu),
+            "trang_thai": getattr(self, "trang_thai", self.trang_thai_phieu),
             "so_khach": self.so_khach,
-            "ma_qr_coc": self.ma_qr_coc
+            "ma_qr_coc": self.ma_qr_coc,
+            "nguon_khach": getattr(self, "nguon_khach", "Dat truoc"),
+            "phuong_thuc_tt": getattr(self, "phuong_thuc_tt", "")
         }
 
     def __str__(self):
