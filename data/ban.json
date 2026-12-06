@@ -17,7 +17,7 @@
         "trang_thai": "Trong",
         "don_gia_ban": 700000,
         "tien_coc": 70000.0,
-        "x": 245,
+        "x": 259,
         "y": 120,
         "khu_vuc": "Tầng 1"
     },
@@ -28,8 +28,8 @@
         "trang_thai": "Da dat",
         "don_gia_ban": 500000,
         "tien_coc": 50000.0,
-        "x": 40,
-        "y": 295,
+        "x": 43,
+        "y": 292,
         "khu_vuc": "Tầng 1"
     },
     {
