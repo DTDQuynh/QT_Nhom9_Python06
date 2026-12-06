@@ -1,7 +1,7 @@
 class NguoiDung:
     VAI_TRO_HOP_LE = ["QuanLy", "LeTan", "ThuNgan","PhucVu"]
 
-    quyen_han = { 
+    QUYEN_HAN = { 
         "QuanLy": "all",
         "ThuNgan": {"thanh_toan", "in_tam_tinh", "xem_ds_phieu", "xem_ds_ban"}, 
         "PhucVu": {"chuyen_dang_don", "cap_nhat_mon", "xem_ds_ban"}, 
@@ -70,7 +70,7 @@ class NguoiDung:
 
         hanh_dong_clean = str(hanh_dong).strip().lower()
 
-        if getattr(self, 'vai\_tro', '') == "QuanLy": 
+        if getattr(self, 'vai_tro', '') == "QuanLy": 
             return True
         
         quyen_danh_cho_vai_tro = self.QUYEN_HAN.get(self.vai_tro)
@@ -105,7 +105,7 @@ class NguoiDung:
         return cls(
             ten_dang_nhap=data.get("ten_dang_nhap", ""),
             mat_khau=data.get("mat_khau", ""),
-            vai_tro=data.get("vai_tro", "Lễ tân"),
+            vai_tro=data.get("vai_tro", " LeTan"),
             ho_ten=data.get("ho_ten"),
             trang_thai=data.get("trang_thai", True)
         )

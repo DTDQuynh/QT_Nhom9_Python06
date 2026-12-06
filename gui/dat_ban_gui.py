@@ -16,18 +16,51 @@ from services.crawl_menu_service import lay_danh_sach_thuc_don
 class DatBanGUI(tk.Frame):
     """Giao diện quản lý đặt bàn - Quyên."""
 
-    def __init__(self, parent, quan_ly):
+    def __init__(self, parent, quan_ly, nguoi_dung=None):
         super().__init__(parent, bg="#F8FAFC")
 
         self.quan_ly = quan_ly
+        self.nguoi_dung=nguoi_dung
+
         self.ds_mon_dat = []
-        self.ds_thuc_don = lay_danh_sach_thuc_don() or []
+
+        try:
+            if callable(lay_danh_sach_thuc_don):
+                self.ds_thuc_don = lay_danh_sach_thuc_don() or []
+            else:
+                self.ds_thuc_don = []
+        except Exception as e:
+            print(f"⚠️ Lỗi nạp thực đơn: {e}")
+            self.ds_thuc_don = []
+
         self.ban_phu_hop = []
 
         self._tao_giao_dien()
-        self._nap_ban()
-        self._nap_mon_dat()
-        self._nap_phieu()
+
+        self._nap_ban_safe()
+        self._nap_mon_dat_safe()
+        self._nap_phieu_safe()
+
+    def _nap_ban_safe(self):
+        try:
+            if hasattr(self, '_nap_ban'):
+                self._nap_ban()
+        except Exception as e:
+            print(f"Lỗi nạp bàn: {e}")
+
+    def _nap_mon_dat_safe(self):
+        try:
+            if hasattr(self, '_nap_mon_dat'):
+                self._nap_mon_dat()
+        except Exception as e:
+            print(f" Lỗi nạp món đặt: {e}")
+
+    def _nap_phieu_safe(self):
+        try:
+            if hasattr(self, '_nap_phieu'):
+                self._nap_phieu()
+        except Exception as e:
+            print(f" Lỗi nạp phiếu: {e}")
 
     def _tao_giao_dien(self):
         tk.Label(
@@ -265,7 +298,7 @@ class DatBanGUI(tk.Frame):
             table_frame,
             columns=columns,
             show="headings",
-            height=12
+            height=5
         )
 
         headings = {

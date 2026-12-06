@@ -55,7 +55,7 @@ class QuanLyDatBan:
                 return u
         return None
 
-    def tao_tai_khoan(self, ten_dang_nhap, mat_khau, vai_tro="Lễ tân"):
+    def tao_tai_khoan(self, ten_dang_nhap, mat_khau, vai_tro="LeTan"):
         for u in self.ds_users:
             if u.ten_dang_nhap == ten_dang_nhap.strip():
                 raise ValueError(f"Tên đăng nhập '{ten_dang_nhap}' đã tồn tại!")

@@ -162,12 +162,35 @@ class MainDashboard(tk.Frame):
         )
         self.man_hinh_so_do.pack(fill=tk.BOTH, expand=True)
     def hien_thi_dat_ban(self):
+    # 1. Kiểm tra an toàn biến nguoi_dung
+        current_user = getattr(self, 'nguoi_dung', None)
+
+    # 2. Kiểm tra phân quyền (Nếu có user thì mới check quyền)
+        if current_user and hasattr(current_user, 'co_quyen_thao_tac'):
+            if not current_user.co_quyen_thao_tac("xem_ds_phieu"):
+                messagebox.showwarning("Phân quyền", "Tài khoản của bạn không có quyền truy cập Quản lý đặt bàn!")
+                return
+
+    # 3. Xóa nội dung màn hình cũ
         self.xoa_noi_dung_cu()
-        self.man_hinh_dat_ban = DatBanGUI(
-            self.content_area,
-            quan_ly=self.quan_ly
-        )
-        self.man_hinh_dat_ban.pack(fill=tk.BOTH, expand=True)
+
+    # 4. Khởi tạo và hiển thị DatBanGUI an toàn
+        try:
+            self.man_hinh_dat_ban = DatBanGUI(
+               self.content_area,
+               quan_ly=self.quan_ly,
+               nguoi_dung=current_user
+            )
+        # BẮT BUỘC: Đẩy khung giao diện lên màn hình
+            self.man_hinh_dat_ban.pack(fill=tk.BOTH, expand=True)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()  # In chi tiết dòng lỗi ra Terminal để debug
+            messagebox.showerror(
+                "Lỗi hiển thị",
+                f"Không thể tải màn hình Quản lý đặt bàn!\nChi tiết lỗi: {e}"
+            )
+
     def hien_thi_khach_hang(self):
         self.xoa_noi_dung_cu()
         self.man_hinh_khach_hang = KhachHangGUI(
@@ -239,7 +262,7 @@ class MainDashboard(tk.Frame):
         tk.Label(form_frame, text="Vai trò:", font=config.FONT_BODY, bg=config.COLOR_CARD).grid(row=0, column=4, sticky="w", padx=(15, 5), pady=5)
         danh_sach_vai_tro = ["LeTan", "ThuNgan", "PhucVu", "QuanLy"]
         combo_role = ttk.Combobox(form_frame, values=danh_sach_vai_tro, state="readonly", font=config.FONT_BODY, width=15)
-        combo_role.set("Lễ tân")
+        combo_role.set("LeTan")
         combo_role.grid(row=0, column=5, padx=5, pady=5)
 
         # Bang danh sach tai khoan hien co
