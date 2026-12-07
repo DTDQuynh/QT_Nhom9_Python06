@@ -133,6 +133,7 @@ class MainDashboard(tk.Frame):
         self.man_hinh_so_do = CanvasBan(
             self.content_area,
             quan_ly=self.quan_ly
+            nguoi_dung=self.nguoi_dung
         )
         self.man_hinh_so_do.pack(fill=tk.BOTH, expand=True)
 
