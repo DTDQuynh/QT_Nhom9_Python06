@@ -1,3 +1,4 @@
+
 import json
 import os
 import shutil
@@ -247,7 +248,7 @@ def _chuyen_dict_sang_ban(data):
         )
 
     raise ValueError(f"Loại bàn không hợp lệ: {loai_ban}")
-    
+
 
 def load_phieu_json():
     du_lieu = _doc_danh_sach(FILE_PHIEU)
@@ -269,7 +270,6 @@ def load_phieu_json():
                 )
 
             khach = KhachHang.from_dict(du_lieu_khach)
-
             ban = _chuyen_dict_sang_ban(item["ban"])
 
             phieu = PhieuDatBan(
@@ -282,10 +282,17 @@ def load_phieu_json():
                 tien_coc=item.get("tien_coc"),
                 trang_thai_phieu=item.get(
                     "trang_thai_phieu",
-                    "Da xac nhan"
+                    item.get("trang_thai", "Da xac nhan")
                 ),
                 so_khach=item.get("so_khach", 2),
-                ma_qr_coc=item.get("ma_qr_coc")
+                ma_qr_coc=item.get("ma_qr_coc"),
+
+                # Bổ sung các trường còn thiếu
+                nguon_khach=item.get("nguon_khach", "Dat truoc"),
+                phuong_thuc_tt=item.get("phuong_thuc_tt", ""),
+                han_thanh_toan=item.get("han_thanh_toan"),
+                da_thanh_toan=item.get("da_thanh_toan", False),
+                ds_ban_gop=item.get("ds_ban_gop", [])
             )
 
             danh_sach_phieu.append(phieu)
@@ -340,18 +347,24 @@ def load_users_json():
                     "Mỗi tài khoản phải là Dictionary."
                 )
 
-            ten_dang_nhap = item.get("ten_dang_nhap") 
+            ten_dang_nhap = item.get("ten_dang_nhap")
             mat_khau = item.get("mat_khau")
             ho_ten = item.get("ho_ten", ten_dang_nhap)
-            vai_tro = item.get("vai_tro") or item.get("vai-tro") or "PhucVu"
+            vai_tro = (
+                item.get("vai_tro")
+                or item.get("vai-tro")
+                or "PhucVu"
+            )
 
-            if not ten_dang_nhap or not mat_khau: 
-                raise ValueError("Thiếu tên đăng nhập hoặc mật khẩu.")
+            if not ten_dang_nhap or not mat_khau:
+                raise ValueError(
+                    "Thiếu tên đăng nhập hoặc mật khẩu."
+                )
 
             user = NguoiDung(
-                ten_dang_nhap=ten_dang_nhap, 
-                mat_khau=mat_khau, 
-                ho_ten=ho_ten, 
+                ten_dang_nhap=ten_dang_nhap,
+                mat_khau=mat_khau,
+                ho_ten=ho_ten,
                 vai_tro=vai_tro
             )
 
@@ -364,17 +377,19 @@ def load_users_json():
             ) from loi
 
     if not danh_sach_users:
-        quan_ly_mac_dinh = NguoiDung( 
-            ten_dang_nhap="quanly01", 
-            mat_khau="quanly123", 
-            ho_ten="Quản Lý Mặc Định", 
-            vai_tro="QuanLy" 
-            ) 
-        danh_sach_users.append(quan_ly_mac_dinh) 
+        quan_ly_mac_dinh = NguoiDung(
+            ten_dang_nhap="quanly01",
+            mat_khau="quanly123",
+            ho_ten="Quản Lý Mặc Định",
+            vai_tro="QuanLy"
+        )
+
+        danh_sach_users.append(quan_ly_mac_dinh)
         save_users_json(danh_sach_users)
 
         print(
-            "Đã tạo tài khoản Quản lý mặc định: ten_dang_nhap:quanly01, mat_khau:quanly123."
+            "Đã tạo tài khoản Quản lý mặc định: "
+            "ten_dang_nhap:quanly01, mat_khau:quanly123."
         )
 
     return danh_sach_users
