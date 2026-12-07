@@ -247,7 +247,7 @@ def _chuyen_dict_sang_ban(data):
             khu_vuc=data.get("khu_vuc", "Phòng VIP")
         )
 
-    raise ValueError(f"Loại bàn không h
+    raise ValueError(f"Loại bàn không hợp lệ: {loai_ban}")
 def load_phieu_json():
     du_lieu = _doc_danh_sach(FILE_PHIEU)
     danh_sach_phieu = []
