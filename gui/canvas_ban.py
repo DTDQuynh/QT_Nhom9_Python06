@@ -141,14 +141,55 @@ class CanvasBan(tk.Frame):
 
         return True
 
+   
     def _lay_trang_thai_chuan(self, ban):
-        return self._chuan_hoa_trang_thai(
+        """
+        Lấy trạng thái bàn.
+        Ưu tiên trạng thái phiếu đang hoạt động nếu phiếu cho biết
+        bàn đang phục vụ hoặc chờ thanh toán.
+        """
+        trang_thai_ban = self._chuan_hoa_trang_thai(
             getattr(ban, "trang_thai", "")
         )
-
-    # =====================================================
-    # THANH CÔNG CỤ VÀ BỘ LỌC
-    # =====================================================
+    
+        ma_ban = str(
+            getattr(ban, "ma_ban", "")
+        ).strip().lower()
+    
+        # Kiểm tra phiếu đang hoạt động của bàn
+        for phieu in getattr(self.quan_ly, "ds_phieu", []):
+            if not self._phieu_con_hieu_luc(phieu):
+                continue
+    
+            ma_ban_chinh = self._lay_ma_ban_phieu(phieu)
+    
+            ds_ma_ban = set()
+    
+            if ma_ban_chinh:
+                ds_ma_ban.add(ma_ban_chinh.strip().lower())
+    
+            for ma_phu in getattr(phieu, "ds_ban_gop", []):
+                ds_ma_ban.add(str(ma_phu).strip().lower())
+    
+            if ma_ban not in ds_ma_ban:
+                continue
+    
+            trang_thai_phieu = self._chuan_hoa_trang_thai(
+                getattr(
+                    phieu,
+                    "trang_thai_phieu",
+                    getattr(phieu, "trang_thai", "")
+                )
+            )
+    
+            if trang_thai_phieu in (
+                "Đang phục vụ",
+                "Chờ thanh toán"
+            ):
+                return trang_thai_phieu
+    
+        return trang_thai_ban
+    
 
     def _tao_bo_loc(self):
         khung = ttk.LabelFrame(
