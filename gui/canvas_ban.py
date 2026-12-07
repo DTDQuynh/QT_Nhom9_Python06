@@ -49,6 +49,7 @@ class CanvasBan(tk.Frame):
 
     TRANG_THAI_PHIEU_HOAT_DONG = (
         "da dat",
+        "cho coc",
         "dang phuc vu",
         "cho thanh toan"
     )
@@ -110,22 +111,34 @@ class CanvasBan(tk.Frame):
 
     def _chuan_hoa_trang_thai(self, trang_thai):
         gia_tri = str(trang_thai or "").strip().lower()
+
         return self.MA_TRANG_THAI.get(
             gia_tri,
             str(trang_thai or "").strip()
         )
 
     def _la_quan_ly(self):
-        vai_tro = getattr(self.nguoi_dung, "vai_tro", "")
-        return str(vai_tro).strip().lower() == "quanly"
+        vai_tro = str(
+            getattr(self.nguoi_dung, "vai_tro", "")
+        ).strip().lower()
+
+        return vai_tro in (
+            "quanly",
+            "quản lý",
+            "admin",
+            "quan tri vien",
+            "quản trị viên"
+        )
 
     def _kiem_tra_quyen_chinh_sua(self):
         if not self._la_quan_ly():
             messagebox.showwarning(
                 "Phân quyền",
-                "Chỉ tài khoản Quản lý mới được chỉnh sửa sơ đồ bàn."
+                "Chỉ tài khoản Quản lý hoặc Admin "
+                "mới được chỉnh sửa sơ đồ bàn."
             )
             return False
+
         return True
 
     def _lay_trang_thai_chuan(self, ban):
@@ -143,6 +156,7 @@ class CanvasBan(tk.Frame):
             text="Công cụ và bộ lọc sơ đồ bàn",
             padding=8
         )
+
         khung.grid(
             row=0,
             column=0,
@@ -152,10 +166,10 @@ class CanvasBan(tk.Frame):
             pady=5
         )
 
-        # Bộ lọc ngày giờ
-        ttk.Label(khung, text="Ngày:").pack(
-            side="left", padx=(3, 4)
-        )
+        ttk.Label(
+            khung,
+            text="Ngày:"
+        ).pack(side="left", padx=(3, 4))
 
         ttk.Entry(
             khung,
@@ -163,9 +177,10 @@ class CanvasBan(tk.Frame):
             width=11
         ).pack(side="left", padx=3)
 
-        ttk.Label(khung, text="Giờ:").pack(
-            side="left", padx=(5, 3)
-        )
+        ttk.Label(
+            khung,
+            text="Giờ:"
+        ).pack(side="left", padx=(5, 3))
 
         danh_sach_gio = [
             f"{gio:02d}:{phut:02d}"
@@ -198,10 +213,10 @@ class CanvasBan(tk.Frame):
             orient="vertical"
         ).pack(side="left", fill="y", padx=7)
 
-        # Bộ lọc khu vực
-        ttk.Label(khung, text="Khu vực:").pack(
-            side="left", padx=3
-        )
+        ttk.Label(
+            khung,
+            text="Khu vực:"
+        ).pack(side="left", padx=3)
 
         self.combo_khu_vuc = ttk.Combobox(
             khung,
@@ -210,16 +225,18 @@ class CanvasBan(tk.Frame):
             state="readonly",
             width=12
         )
+
         self.combo_khu_vuc.pack(side="left", padx=3)
+
         self.combo_khu_vuc.bind(
             "<<ComboboxSelected>>",
             lambda e: self.hien_thi_ban()
         )
 
-        # Bộ lọc trạng thái
-        ttk.Label(khung, text="Trạng thái:").pack(
-            side="left", padx=3
-        )
+        ttk.Label(
+            khung,
+            text="Trạng thái:"
+        ).pack(side="left", padx=3)
 
         self.combo_trang_thai = ttk.Combobox(
             khung,
@@ -228,7 +245,9 @@ class CanvasBan(tk.Frame):
             state="readonly",
             width=15
         )
+
         self.combo_trang_thai.pack(side="left", padx=3)
+
         self.combo_trang_thai.bind(
             "<<ComboboxSelected>>",
             lambda e: self.hien_thi_ban()
@@ -240,20 +259,20 @@ class CanvasBan(tk.Frame):
             command=self.lam_moi
         ).pack(side="left", padx=5)
 
-        # Nút chỉnh sửa sơ đồ
         self.btn_chinh_sua = ttk.Button(
             khung,
             text="Chỉnh sửa sơ đồ",
             command=self.bat_tat_chinh_sua
         )
+
         self.btn_chinh_sua.pack(side="left", padx=5)
 
-        # Nút thao tác với bàn đang chọn
         self.btn_gop = ttk.Button(
             khung,
             text="Gộp bàn đang chọn",
             command=self.gop_cac_ban_dang_chon
         )
+
         self.btn_gop.pack(side="left", padx=3)
 
         self.btn_tach = ttk.Button(
@@ -261,18 +280,21 @@ class CanvasBan(tk.Frame):
             text="Tách bàn đang chọn",
             command=self.tach_ban_dang_chon
         )
+
         self.btn_tach.pack(side="left", padx=3)
 
         if not self._la_quan_ly():
             self.btn_chinh_sua.configure(state="disabled")
 
-        # Dòng hướng dẫn
         self.lbl_huong_dan = ttk.Label(
             self,
-            text="Nhấp vào bàn để chọn. Nhấn đúp để mở chức năng tương ứng. "
-                 "Chuột phải để xem thao tác.",
+            text=(
+                "Nhấp vào bàn để chọn. Nhấn đúp để mở chức năng "
+                "tương ứng. Chuột phải để xem thao tác."
+            ),
             foreground="#475569"
         )
+
         self.lbl_huong_dan.grid(
             row=1,
             column=0,
@@ -292,15 +314,24 @@ class CanvasBan(tk.Frame):
             self.btn_chinh_sua.configure(
                 text="Kết thúc chỉnh sửa"
             )
+
             self.lbl_huong_dan.configure(
-                text="Đang chỉnh sửa: kéo bàn đến vị trí mới rồi thả chuột để lưu."
+                text=(
+                    "Đang chỉnh sửa: kéo bàn đến vị trí mới "
+                    "rồi thả chuột để lưu."
+                )
             )
+
         else:
             self.btn_chinh_sua.configure(
                 text="Chỉnh sửa sơ đồ"
             )
+
             self.lbl_huong_dan.configure(
-                text="Đã tắt chỉnh sửa sơ đồ. Nhấp bàn để chọn hoặc nhấn đúp để thao tác."
+                text=(
+                    "Đã tắt chỉnh sửa sơ đồ. Nhấp bàn để chọn "
+                    "hoặc nhấn đúp để thao tác."
+                )
             )
 
         self.ban_dang_keo = None
@@ -341,13 +372,21 @@ class CanvasBan(tk.Frame):
         )
 
         self.canvas.grid(
-            row=2, column=0, sticky="nsew"
+            row=2,
+            column=0,
+            sticky="nsew"
         )
+
         thanh_doc.grid(
-            row=2, column=1, sticky="ns"
+            row=2,
+            column=1,
+            sticky="ns"
         )
+
         thanh_ngang.grid(
-            row=3, column=0, sticky="ew"
+            row=3,
+            column=0,
+            sticky="ew"
         )
 
         self.grid_rowconfigure(2, weight=1)
@@ -410,8 +449,10 @@ class CanvasBan(tk.Frame):
                 )
 
         self.lbl_huong_dan.configure(
-            text=f"Đang chọn bàn {ma_ban}. "
-                 "Có thể sử dụng nút Gộp bàn hoặc Tách bàn."
+            text=(
+                f"Đang chọn bàn {ma_ban}. "
+                "Có thể sử dụng nút Gộp bàn hoặc Tách bàn."
+            )
         )
 
     def _xu_ly_nhan_doi(self, ban_hien_thi):
@@ -470,6 +511,7 @@ class CanvasBan(tk.Frame):
                 f"{ngay} {gio}",
                 "%d/%m/%Y %H:%M"
             )
+
         except ValueError:
             messagebox.showerror(
                 "Lỗi dữ liệu",
@@ -525,7 +567,6 @@ class CanvasBan(tk.Frame):
     ):
         trang_thai_hien_tai = self._lay_trang_thai_chuan(ban)
 
-        # Bảo trì là trạng thái của bàn, không phụ thuộc phiếu.
         if trang_thai_hien_tai == "Bảo trì":
             return "Bảo trì"
 
@@ -568,6 +609,7 @@ class CanvasBan(tk.Frame):
             ds_ma_ban = set()
 
             ban_chinh = getattr(phieu, "ban", None)
+
             if ban_chinh is not None:
                 ds_ma_ban.add(
                     str(ban_chinh.ma_ban).strip().lower()
@@ -622,6 +664,7 @@ class CanvasBan(tk.Frame):
                     f"{self.gio_loc_var.get()}",
                     "%d/%m/%Y %H:%M"
                 )
+
             except ValueError:
                 self.bo_loc_ap_dung = False
 
@@ -662,6 +705,7 @@ class CanvasBan(tk.Frame):
                 and getattr(ban, "y", None) is not None
             ):
                 x, y = ban.x, ban.y
+
             else:
                 x, y = self._vi_tri_mac_dinh(
                     khu_vuc,
@@ -687,7 +731,6 @@ class CanvasBan(tk.Frame):
 
             self._gan_su_kien(widget)
 
-            # Hiển thị dấu hiệu bàn đã được gộp.
             if self._ban_thuoc_nhom_gop(ban.ma_ban):
                 self.canvas.create_text(
                     x + 90,
@@ -709,6 +752,7 @@ class CanvasBan(tk.Frame):
             ds_ban = []
 
             ban_chinh = getattr(phieu, "ban", None)
+
             if ban_chinh is not None:
                 ds_ban.append(
                     str(ban_chinh.ma_ban).strip().lower()
@@ -818,11 +862,13 @@ class CanvasBan(tk.Frame):
         chuot_x = self.canvas.canvasx(
             event.x_root - self.canvas.winfo_rootx()
         )
+
         chuot_y = self.canvas.canvasy(
             event.y_root - self.canvas.winfo_rooty()
         )
 
         self.ban_dang_keo = ma_ban
+
         self.vi_tri_keo = (
             x, y, chuot_x, chuot_y
         )
@@ -839,6 +885,7 @@ class CanvasBan(tk.Frame):
         hien_tai_x = self.canvas.canvasx(
             event.x_root - self.canvas.winfo_rootx()
         )
+
         hien_tai_y = self.canvas.canvasy(
             event.y_root - self.canvas.winfo_rooty()
         )
@@ -850,6 +897,7 @@ class CanvasBan(tk.Frame):
             0,
             min(x_moi, self.CHIEU_RONG - 180)
         )
+
         y_moi = max(
             0,
             min(y_moi, self.CHIEU_CAO - 145)
@@ -888,12 +936,18 @@ class CanvasBan(tk.Frame):
 
         if khu_vuc is None:
             x_cu, y_cu, _, _ = self.vi_tri_keo
-            self.canvas.coords(item, x_cu, y_cu)
+
+            self.canvas.coords(
+                item,
+                x_cu,
+                y_cu
+            )
 
             messagebox.showwarning(
                 "Vị trí bàn",
                 "Vui lòng đặt bàn nằm trong một khu vực nhà hàng."
             )
+
         else:
             try:
                 self.quan_ly.cap_nhat_vi_tri_ban(
@@ -910,7 +964,12 @@ class CanvasBan(tk.Frame):
 
             except Exception as loi:
                 x_cu, y_cu, _, _ = self.vi_tri_keo
-                self.canvas.coords(item, x_cu, y_cu)
+
+                self.canvas.coords(
+                    item,
+                    x_cu,
+                    y_cu
+                )
 
                 messagebox.showerror(
                     "Lỗi lưu vị trí",
@@ -919,6 +978,7 @@ class CanvasBan(tk.Frame):
 
         self.ban_dang_keo = None
         self.vi_tri_keo = None
+
         self.hien_thi_ban()
 
     # =====================================================
@@ -1031,6 +1091,7 @@ class CanvasBan(tk.Frame):
             state="readonly",
             width=40
         )
+
         combo.pack(padx=15, pady=5)
         combo.current(0)
 
@@ -1101,10 +1162,12 @@ class CanvasBan(tk.Frame):
                 label="Gộp bàn",
                 command=lambda: self._gop_ban(ma_ban)
             )
+
             menu.add_command(
                 label="Tách bàn",
                 command=lambda: self._tach_ban(ma_ban)
             )
+
             menu.add_command(
                 label="Đổi bàn",
                 command=lambda: self._doi_ban(ma_ban)
@@ -1138,14 +1201,17 @@ class CanvasBan(tk.Frame):
             )
 
         try:
-            menu.tk_popup(event.x_root, event.y_root)
+            menu.tk_popup(
+                event.x_root,
+                event.y_root
+            )
         finally:
             menu.grab_release()
 
         return "break"
 
     # =====================================================
-    # GỘP BÀN
+    # GỘP NHIỀU BÀN
     # =====================================================
 
     def gop_cac_ban_dang_chon(self):
@@ -1205,10 +1271,7 @@ class CanvasBan(tk.Frame):
             ):
                 continue
 
-            ds_lua_chon.append((
-                f"Phiếu {phieu.ma_phieu} - Bàn {ma_ban_khac}",
-                phieu
-            ))
+            ds_lua_chon.append(phieu)
 
         if not ds_lua_chon:
             messagebox.showwarning(
@@ -1217,37 +1280,131 @@ class CanvasBan(tk.Frame):
             )
             return
 
-        def thuc_hien(phieu_phu):
+        cua_so = tk.Toplevel(self)
+        cua_so.title("Chọn nhiều bàn để gộp")
+        cua_so.geometry("440x430")
+        cua_so.resizable(False, False)
+        cua_so.transient(self.winfo_toplevel())
+        cua_so.grab_set()
+
+        ttk.Label(
+            cua_so,
+            text=f"Gộp các bàn vào bàn {ma_ban}",
+            font=("Arial", 12, "bold")
+        ).pack(pady=12)
+
+        ttk.Label(
+            cua_so,
+            text="Chọn một hoặc nhiều phiếu muốn gộp:"
+        ).pack(anchor="w", padx=15, pady=5)
+
+        khung_ds = ttk.Frame(cua_so)
+        khung_ds.pack(
+            fill="both",
+            expand=True,
+            padx=15,
+            pady=5
+        )
+
+        thanh_doc = ttk.Scrollbar(khung_ds)
+        thanh_doc.pack(side="right", fill="y")
+
+        danh_sach = tk.Listbox(
+            khung_ds,
+            selectmode=tk.MULTIPLE,
+            height=14,
+            yscrollcommand=thanh_doc.set,
+            font=("Arial", 10)
+        )
+
+        danh_sach.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
+
+        thanh_doc.config(command=danh_sach.yview)
+
+        for phieu in ds_lua_chon:
+            ma_ban_khac = self._lay_ma_ban_phieu(phieu)
+
+            danh_sach.insert(
+                tk.END,
+                f"Phiếu {phieu.ma_phieu} - Bàn {ma_ban_khac}"
+            )
+
+        def xac_nhan_gop():
+            vi_tri_chon = danh_sach.curselection()
+
+            if not vi_tri_chon:
+                messagebox.showwarning(
+                    "Gộp bàn",
+                    "Bạn chưa chọn bàn cần gộp.",
+                    parent=cua_so
+                )
+                return
+
+            ds_phieu_chon = [
+                ds_lua_chon[i]
+                for i in vi_tri_chon
+            ]
+
+            noi_dung = "\n".join(
+                f"- Phiếu {p.ma_phieu}"
+                for p in ds_phieu_chon
+            )
+
             if not messagebox.askyesno(
                 "Xác nhận gộp bàn",
-                f"Gộp phiếu {phieu_phu.ma_phieu} "
-                f"vào phiếu {phieu_chinh.ma_phieu}?"
+                f"Gộp các phiếu sau vào phiếu "
+                f"{phieu_chinh.ma_phieu}?\n\n{noi_dung}",
+                parent=cua_so
             ):
                 return
 
             try:
-                ket_qua = self.quan_ly.gop_ban(
-                    phieu_chinh.ma_phieu,
-                    phieu_phu.ma_phieu
+                for phieu_phu in ds_phieu_chon:
+                    ket_qua = self.quan_ly.gop_ban(
+                        phieu_chinh.ma_phieu,
+                        phieu_phu.ma_phieu
+                    )
+
+                    if ket_qua is False:
+                        raise Exception(
+                            f"Không thể gộp phiếu "
+                            f"{phieu_phu.ma_phieu}."
+                        )
+
+                cua_so.destroy()
+
+                messagebox.showinfo(
+                    "Gộp bàn",
+                    "Đã gộp các bàn được chọn thành công."
                 )
 
-                self._thong_bao_ket_qua(
-                    "Gộp bàn",
-                    ket_qua
-                )
+                self.lam_moi()
 
             except Exception as loi:
                 messagebox.showerror(
                     "Lỗi gộp bàn",
-                    str(loi)
+                    str(loi),
+                    parent=cua_so
                 )
 
-        self._mo_hop_chon(
-            "Gộp bàn",
-            "Chọn phiếu muốn gộp:",
-            ds_lua_chon,
-            thuc_hien
-        )
+        khung_nut = ttk.Frame(cua_so)
+        khung_nut.pack(pady=12)
+
+        ttk.Button(
+            khung_nut,
+            text="Xác nhận gộp",
+            command=xac_nhan_gop
+        ).pack(side="left", padx=5)
+
+        ttk.Button(
+            khung_nut,
+            text="Hủy",
+            command=cua_so.destroy
+        ).pack(side="left", padx=5)
 
     # =====================================================
     # TÁCH BÀN
@@ -1419,6 +1576,7 @@ class CanvasBan(tk.Frame):
             state="readonly",
             width=35
         )
+
         combo_ban.pack(anchor="w", padx=15)
         combo_ban.current(0)
 
@@ -1430,6 +1588,7 @@ class CanvasBan(tk.Frame):
                     so_luong_tach = int(
                         so_luong_var.get()
                     )
+
                 except ValueError:
                     messagebox.showerror(
                         "Lỗi số lượng",
