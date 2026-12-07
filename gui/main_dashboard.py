@@ -1,6 +1,8 @@
+
 import tkinter as tk
 from tkinter import messagebox, ttk
 import config
+
 from gui.canvas_ban import CanvasBan
 from gui.dat_ban_gui import DatBanGUI
 from gui.khach_hang_gui import KhachHangGUI
@@ -10,16 +12,22 @@ from gui.thong_ke_gui import ThongKeGUI
 class MainDashboard(tk.Frame):
     def __init__(self, parent, quan_ly_service, nguoi_dung, on_logout):
         super().__init__(parent, bg=config.COLOR_BACKGROUND)
+
         self.quan_ly = quan_ly_service
         self.nguoi_dung = nguoi_dung
         self.on_logout = on_logout
+
         self.menu_buttons = {}
+
         self.pack(fill=tk.BOTH, expand=True)
         self.tao_bo_cuc()
 
     def tao_bo_cuc(self):
-        # 1. Thanh Header tren cung
-        header = tk.Frame(self, bg=config.COLOR_PRIMARY, height=55)
+        header = tk.Frame(
+            self,
+            bg=config.COLOR_PRIMARY,
+            height=55
+        )
         header.pack(side=tk.TOP, fill=tk.X)
         header.pack_propagate(False)
 
@@ -59,18 +67,26 @@ class MainDashboard(tk.Frame):
 
         tk.Label(
             header,
-            text=f"Xin chào: {self.nguoi_dung.ten_dang_nhap} ({self.nguoi_dung.vai_tro})",
+            text=(
+                f"Xin chào: {self.nguoi_dung.ten_dang_nhap} "
+                f"({self.nguoi_dung.vai_tro})"
+            ),
             font=config.FONT_BODY,
             bg=config.COLOR_PRIMARY,
             fg="#CBD5E1"
         ).pack(side=tk.RIGHT, padx=10)
 
-        # 2. Khung than ben duoi
-        body = tk.Frame(self, bg=config.COLOR_BACKGROUND)
+        body = tk.Frame(
+            self,
+            bg=config.COLOR_BACKGROUND
+        )
         body.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
-        # Thanh menu ben trai
-        sidebar = tk.Frame(body, bg=config.COLOR_SIDEBAR, width=230)
+        sidebar = tk.Frame(
+            body,
+            bg=config.COLOR_SIDEBAR,
+            width=230
+        )
         sidebar.pack(side=tk.LEFT, fill=tk.Y)
         sidebar.pack_propagate(False)
 
@@ -91,6 +107,7 @@ class MainDashboard(tk.Frame):
         ]
 
         self.menu_buttons = {}
+
         for ten_muc, ham_xu_ly in cac_muc_menu:
             btn = tk.Button(
                 sidebar,
@@ -105,26 +122,47 @@ class MainDashboard(tk.Frame):
                 cursor="hand2",
                 command=ham_xu_ly
             )
-            btn.pack(fill=tk.X, padx=10, pady=4, ipady=8)
+            btn.pack(
+                fill=tk.X,
+                padx=10,
+                pady=4,
+                ipady=8
+            )
             self.menu_buttons[ten_muc] = btn
 
-        # Vung hien thi noi dung chinh ben phai
-        self.content_area = tk.Frame(body, bg=config.COLOR_BACKGROUND, padx=20, pady=20)
-        self.content_area.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.content_area = tk.Frame(
+            body,
+            bg=config.COLOR_BACKGROUND,
+            padx=20,
+            pady=20
+        )
+        self.content_area.pack(
+            side=tk.LEFT,
+            fill=tk.BOTH,
+            expand=True
+        )
 
         self.hien_thi_so_do_ban()
 
     def cap_nhat_menu_active(self, ten_muc_chon):
-        mau_active = "#334155"  # Mau sang hon nen sidebar (#1E293B) de nhan biet
+        mau_active = "#334155"
+
         for ten_muc, btn in self.menu_buttons.items():
             if ten_muc == ten_muc_chon:
                 btn.config(bg=mau_active, fg="white")
             else:
-                btn.config(bg=config.COLOR_SIDEBAR, fg="#CBD5E1")
+                btn.config(
+                    bg=config.COLOR_SIDEBAR,
+                    fg="#CBD5E1"
+                )
 
     def xoa_noi_dung_cu(self):
         for widget in self.content_area.winfo_children():
             widget.destroy()
+
+    # ==================================================
+    # SƠ ĐỒ BÀN
+    # ==================================================
 
     def hien_thi_so_do_ban(self):
         self.cap_nhat_menu_active("Sơ đồ bàn ăn")
@@ -133,16 +171,57 @@ class MainDashboard(tk.Frame):
         self.man_hinh_so_do = CanvasBan(
             self.content_area,
             quan_ly=self.quan_ly,
-            nguoi_dung=self.nguoi_dung
+            nguoi_dung=self.nguoi_dung,
+            on_dat_ban=self.mo_dat_ban_tu_so_do,
+            on_checkin=self.mo_checkin_tu_so_do
         )
-        self.man_hinh_so_do.pack(fill=tk.BOTH, expand=True)
+
+        self.man_hinh_so_do.pack(
+            fill=tk.BOTH,
+            expand=True
+        )
+
+    def mo_dat_ban_tu_so_do(self, ban):
+        self.hien_thi_dat_ban()
+
+        if not hasattr(self, "man_hinh_dat_ban"):
+            return
+
+        self.man_hinh_dat_ban.chon_ban_dat_truoc(
+            ban.ma_ban
+        )
+
+    def mo_checkin_tu_so_do(self, ban):
+        self.hien_thi_dat_ban()
+
+        if not hasattr(self, "man_hinh_dat_ban"):
+            return
+
+        self.man_hinh_dat_ban.mo_checkin_theo_ban(
+            ban.ma_ban
+        )
+
+    # ==================================================
+    # QUẢN LÝ ĐẶT BÀN
+    # ==================================================
 
     def hien_thi_dat_ban(self):
-        current_user = getattr(self, 'nguoi_dung', None)
+        current_user = getattr(
+            self,
+            "nguoi_dung",
+            None
+        )
 
-        if current_user and hasattr(current_user, 'co_quyen_thao_tac'):
+        if (
+            current_user
+            and hasattr(current_user, "co_quyen_thao_tac")
+        ):
             if not current_user.co_quyen_thao_tac("xem_ds_phieu"):
-                messagebox.showwarning("Phân quyền", "Tài khoản của bạn không có quyền truy cập Quản lý đặt bàn!")
+                messagebox.showwarning(
+                    "Phân quyền",
+                    "Tài khoản của bạn không có quyền truy cập "
+                    "Quản lý đặt bàn!"
+                )
                 return
 
         self.cap_nhat_menu_active("Quản lý đặt bàn")
@@ -154,26 +233,46 @@ class MainDashboard(tk.Frame):
                 quan_ly=self.quan_ly,
                 nguoi_dung=current_user
             )
-            self.man_hinh_dat_ban.pack(fill=tk.BOTH, expand=True)
+
+            self.man_hinh_dat_ban.pack(
+                fill=tk.BOTH,
+                expand=True
+            )
+
         except Exception as e:
             import traceback
             traceback.print_exc()
+
             messagebox.showerror(
                 "Lỗi hiển thị",
-                f"Không thể tải màn hình Quản lý đặt bàn!\nChi tiết lỗi: {e}"
+                f"Không thể tải màn hình Quản lý đặt bàn!\n"
+                f"Chi tiết lỗi: {e}"
             )
+
+    # ==================================================
+    # KHÁCH HÀNG
+    # ==================================================
 
     def hien_thi_khach_hang(self):
         self.cap_nhat_menu_active("Khách hàng & Thực đơn")
         self.xoa_noi_dung_cu()
+
         self.man_hinh_khach_hang = KhachHangGUI(
             self.content_area,
             quan_ly=self.quan_ly
         )
-        self.man_hinh_khach_hang.pack(fill=tk.BOTH, expand=True)
+
+        self.man_hinh_khach_hang.pack(
+            fill=tk.BOTH,
+            expand=True
+        )
+
+    # ==================================================
+    # THỐNG KÊ
+    # ==================================================
 
     def hien_thi_thong_ke(self):
-        if getattr(self.nguoi_dung, 'vai_tro', '') != "QuanLy":
+        if getattr(self.nguoi_dung, "vai_tro", "") != "QuanLy":
             messagebox.showwarning(
                 "Phân quyền",
                 "Chỉ tài khoản Quản lý hoặc Admin mới được xem thống kê!"
@@ -187,15 +286,27 @@ class MainDashboard(tk.Frame):
             self.content_area,
             quan_ly=self.quan_ly
         )
-        self.man_hinh_thong_ke.pack(fill=tk.BOTH, expand=True)
+
+        self.man_hinh_thong_ke.pack(
+            fill=tk.BOTH,
+            expand=True
+        )
+
+    # ==================================================
+    # QUẢN LÝ TÀI KHOẢN
+    # ==================================================
 
     def hien_thi_quan_ly_tai_khoan(self):
-        if getattr(self.nguoi_dung, 'vai_tro', '') != "QuanLy":
-            messagebox.showwarning("Phân quyền", "Chỉ tài khoản Quản lý mới có quyền truy cập chức năng này!")
+        if getattr(self.nguoi_dung, "vai_tro", "") != "QuanLy":
+            messagebox.showwarning(
+                "Phân quyền",
+                "Chỉ tài khoản Quản lý mới có quyền truy cập chức năng này!"
+            )
             return
 
         self.cap_nhat_menu_active("Quản lý tài khoản")
         self.xoa_noi_dung_cu()
+
         card = tk.Frame(
             self.content_area,
             bg=config.COLOR_CARD,
@@ -225,33 +336,116 @@ class MainDashboard(tk.Frame):
         )
         form_frame.pack(fill=tk.X, pady=(0, 20))
 
-        tk.Label(form_frame, text="Tên đăng nhập:", font=config.FONT_BODY, bg=config.COLOR_CARD).grid(row=0, column=0, sticky="w", padx=5, pady=5)
-        entry_new_user = tk.Entry(form_frame, font=config.FONT_BODY, width=20)
-        entry_new_user.grid(row=0, column=1, padx=5, pady=5)
+        tk.Label(
+            form_frame,
+            text="Tên đăng nhập:",
+            font=config.FONT_BODY,
+            bg=config.COLOR_CARD
+        ).grid(row=0, column=0, sticky="w", padx=5, pady=5)
 
-        tk.Label(form_frame, text="Mật khẩu (>= 6 ký tự):", font=config.FONT_BODY, bg=config.COLOR_CARD).grid(row=0, column=2, sticky="w", padx=(15, 5), pady=5)
-        entry_new_pass = tk.Entry(form_frame, font=config.FONT_BODY, width=20, show="*")
-        entry_new_pass.grid(row=0, column=3, padx=5, pady=5)
+        entry_new_user = tk.Entry(
+            form_frame,
+            font=config.FONT_BODY,
+            width=20
+        )
+        entry_new_user.grid(
+            row=0,
+            column=1,
+            padx=5,
+            pady=5
+        )
 
-        tk.Label(form_frame, text="Vai trò:", font=config.FONT_BODY, bg=config.COLOR_CARD).grid(row=0, column=4, sticky="w", padx=(15, 5), pady=5)
-        danh_sach_vai_tro = ["LeTan", "ThuNgan", "PhucVu", "QuanLy"]
-        combo_role = ttk.Combobox(form_frame, values=danh_sach_vai_tro, state="readonly", font=config.FONT_BODY, width=15)
+        tk.Label(
+            form_frame,
+            text="Mật khẩu (>= 6 ký tự):",
+            font=config.FONT_BODY,
+            bg=config.COLOR_CARD
+        ).grid(
+            row=0,
+            column=2,
+            sticky="w",
+            padx=(15, 5),
+            pady=5
+        )
+
+        entry_new_pass = tk.Entry(
+            form_frame,
+            font=config.FONT_BODY,
+            width=20,
+            show="*"
+        )
+        entry_new_pass.grid(
+            row=0,
+            column=3,
+            padx=5,
+            pady=5
+        )
+
+        tk.Label(
+            form_frame,
+            text="Vai trò:",
+            font=config.FONT_BODY,
+            bg=config.COLOR_CARD
+        ).grid(
+            row=0,
+            column=4,
+            sticky="w",
+            padx=(15, 5),
+            pady=5
+        )
+
+        danh_sach_vai_tro = [
+            "LeTan",
+            "ThuNgan",
+            "PhucVu",
+            "QuanLy"
+        ]
+
+        combo_role = ttk.Combobox(
+            form_frame,
+            values=danh_sach_vai_tro,
+            state="readonly",
+            font=config.FONT_BODY,
+            width=15
+        )
         combo_role.set("LeTan")
-        combo_role.grid(row=0, column=5, padx=5, pady=5)
+        combo_role.grid(
+            row=0,
+            column=5,
+            padx=5,
+            pady=5
+        )
 
         columns = ("user", "vai_tro")
-        tree = ttk.Treeview(card, columns=columns, show="headings", height=8)
+
+        tree = ttk.Treeview(
+            card,
+            columns=columns,
+            show="headings",
+            height=8
+        )
+
         tree.heading("user", text="Tên đăng nhập")
         tree.heading("vai_tro", text="Vai trò phân quyền")
+
         tree.column("user", width=250)
         tree.column("vai_tro", width=200)
+
         tree.pack(fill=tk.BOTH, expand=True)
 
         def nap_danh_sach_user():
             for item in tree.get_children():
                 tree.delete(item)
+
             for u in self.quan_ly.ds_users:
-                tree.insert("", tk.END, values=(u.ten_dang_nhap, u.vai_tro))
+                tree.insert(
+                    "",
+                    tk.END,
+                    values=(
+                        u.ten_dang_nhap,
+                        u.vai_tro
+                    )
+                )
 
         def xu_ly_tao_tai_khoan():
             try:
@@ -259,15 +453,33 @@ class MainDashboard(tk.Frame):
                 pwd = entry_new_pass.get()
                 role = combo_role.get()
 
-                self.quan_ly.tao_tai_khoan(user, pwd, role)
-                messagebox.showinfo("Thành công", f"Đã tạo tài khoản '{user.strip()}' thành công!")
+                self.quan_ly.tao_tai_khoan(
+                    user,
+                    pwd,
+                    role
+                )
+
+                messagebox.showinfo(
+                    "Thành công",
+                    f"Đã tạo tài khoản '{user.strip()}' thành công!"
+                )
+
                 entry_new_user.delete(0, tk.END)
                 entry_new_pass.delete(0, tk.END)
+
                 nap_danh_sach_user()
+
             except ValueError as e:
-                messagebox.showerror("Lỗi dữ liệu", str(e))
+                messagebox.showerror(
+                    "Lỗi dữ liệu",
+                    str(e)
+                )
+
             except Exception as e:
-                messagebox.showerror("Lỗi hệ thống", f"Không thể tạo tài khoản: {e}")
+                messagebox.showerror(
+                    "Lỗi hệ thống",
+                    f"Không thể tạo tài khoản: {e}"
+                )
 
         btn_them = tk.Button(
             form_frame,
@@ -280,9 +492,19 @@ class MainDashboard(tk.Frame):
             padx=15,
             command=xu_ly_tao_tai_khoan
         )
-        btn_them.grid(row=0, column=6, padx=(20, 5), ipady=4)
+
+        btn_them.grid(
+            row=0,
+            column=6,
+            padx=(20, 5),
+            ipady=4
+        )
 
         nap_danh_sach_user()
+
+    # ==================================================
+    # ĐỔI MẬT KHẨU
+    # ==================================================
 
     def mo_cua_so_doi_mat_khau(self):
         popup = tk.Toplevel(self)
@@ -292,21 +514,65 @@ class MainDashboard(tk.Frame):
         popup.configure(bg=config.COLOR_CARD)
         popup.grab_set()
 
-        frame = tk.Frame(popup, bg=config.COLOR_CARD, padx=25, pady=20)
+        frame = tk.Frame(
+            popup,
+            bg=config.COLOR_CARD,
+            padx=25,
+            pady=20
+        )
         frame.pack(fill=tk.BOTH, expand=True)
 
-        tk.Label(frame, text="ĐỔI MẬT KHẨU", font=config.FONT_HEADER, bg=config.COLOR_CARD, fg=config.COLOR_PRIMARY).pack(pady=(0, 15))
+        tk.Label(
+            frame,
+            text="ĐỔI MẬT KHẨU",
+            font=config.FONT_HEADER,
+            bg=config.COLOR_CARD,
+            fg=config.COLOR_PRIMARY
+        ).pack(pady=(0, 15))
 
-        tk.Label(frame, text="Mật khẩu hiện tại:", font=config.FONT_BODY_BOLD, bg=config.COLOR_CARD, anchor="w").pack(fill=tk.X)
-        entry_old = tk.Entry(frame, font=config.FONT_BODY, show="*")
+        tk.Label(
+            frame,
+            text="Mật khẩu hiện tại:",
+            font=config.FONT_BODY_BOLD,
+            bg=config.COLOR_CARD,
+            anchor="w"
+        ).pack(fill=tk.X)
+
+        entry_old = tk.Entry(
+            frame,
+            font=config.FONT_BODY,
+            show="*"
+        )
         entry_old.pack(fill=tk.X, pady=(3, 10), ipady=3)
 
-        tk.Label(frame, text="Mật khẩu mới (ít nhất 6 ký tự):", font=config.FONT_BODY_BOLD, bg=config.COLOR_CARD, anchor="w").pack(fill=tk.X)
-        entry_new = tk.Entry(frame, font=config.FONT_BODY, show="*")
+        tk.Label(
+            frame,
+            text="Mật khẩu mới (ít nhất 6 ký tự):",
+            font=config.FONT_BODY_BOLD,
+            bg=config.COLOR_CARD,
+            anchor="w"
+        ).pack(fill=tk.X)
+
+        entry_new = tk.Entry(
+            frame,
+            font=config.FONT_BODY,
+            show="*"
+        )
         entry_new.pack(fill=tk.X, pady=(3, 10), ipady=3)
 
-        tk.Label(frame, text="Nhập lại mật khẩu mới:", font=config.FONT_BODY_BOLD, bg=config.COLOR_CARD, anchor="w").pack(fill=tk.X)
-        entry_confirm = tk.Entry(frame, font=config.FONT_BODY, show="*")
+        tk.Label(
+            frame,
+            text="Nhập lại mật khẩu mới:",
+            font=config.FONT_BODY_BOLD,
+            bg=config.COLOR_CARD,
+            anchor="w"
+        ).pack(fill=tk.X)
+
+        entry_confirm = tk.Entry(
+            frame,
+            font=config.FONT_BODY,
+            show="*"
+        )
         entry_confirm.pack(fill=tk.X, pady=(3, 15), ipady=3)
 
         def xac_nhan_doi():
@@ -315,21 +581,49 @@ class MainDashboard(tk.Frame):
             mk_xac_nhan = entry_confirm.get().strip()
 
             if not mk_cu or not mk_moi or not mk_xac_nhan:
-                messagebox.showwarning("Thiếu thông tin", "Vui lòng nhập đầy đủ các trường!", parent=popup)
+                messagebox.showwarning(
+                    "Thiếu thông tin",
+                    "Vui lòng nhập đầy đủ các trường!",
+                    parent=popup
+                )
                 return
 
             if mk_moi != mk_xac_nhan:
-                messagebox.showerror("Lỗi xác nhận", "Mật khẩu mới nhập lại không khớp!", parent=popup)
+                messagebox.showerror(
+                    "Lỗi xác nhận",
+                    "Mật khẩu mới nhập lại không khớp!",
+                    parent=popup
+                )
                 return
 
             try:
-                self.quan_ly.doi_mat_khau(self.nguoi_dung.ten_dang_nhap, mk_cu, mk_moi)
-                messagebox.showinfo("Thành công", "Đổi mật khẩu thành công!", parent=popup)
+                self.quan_ly.doi_mat_khau(
+                    self.nguoi_dung.ten_dang_nhap,
+                    mk_cu,
+                    mk_moi
+                )
+
+                messagebox.showinfo(
+                    "Thành công",
+                    "Đổi mật khẩu thành công!",
+                    parent=popup
+                )
+
                 popup.destroy()
+
             except ValueError as e:
-                messagebox.showerror("Lỗi", str(e), parent=popup)
+                messagebox.showerror(
+                    "Lỗi",
+                    str(e),
+                    parent=popup
+                )
+
             except Exception as e:
-                messagebox.showerror("Lỗi hệ thống", f"Không thể đổi mật khẩu: {e}", parent=popup)
+                messagebox.showerror(
+                    "Lỗi hệ thống",
+                    f"Không thể đổi mật khẩu: {e}",
+                    parent=popup
+                )
 
         tk.Button(
             frame,
@@ -342,6 +636,13 @@ class MainDashboard(tk.Frame):
             command=xac_nhan_doi
         ).pack(fill=tk.X, ipady=6)
 
+    # ==================================================
+    # ĐĂNG XUẤT
+    # ==================================================
+
     def xac_nhan_dang_xuat(self):
-        if messagebox.askyesno("Xác nhận", "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?"):
+        if messagebox.askyesno(
+            "Xác nhận",
+            "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?"
+        ):
             self.on_logout()
