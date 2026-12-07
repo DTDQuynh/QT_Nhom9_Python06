@@ -79,7 +79,7 @@ class QuanLyDatBan:
     def tim_ban_theo_ma(self, ma_ban):
         ma_chuan = str(ma_ban).strip().lower()
         for b in self.ds_ban:
-            if b.ma_ban == ma_ban:
+            if str(b.ma_ban).strip().lower() == ma_chuan:
                 return b
         return None
 
@@ -121,7 +121,7 @@ class QuanLyDatBan:
     def tim_khach_theo_sdt(self, sdt):
         sdt_chuan = str(sdt).strip()
         for k in self.ds_khach:
-            if k.sdt == sdt:
+            if str(k.sdt).strip() == sdt_chuan:
                 return k
         return None
 
@@ -403,14 +403,22 @@ class QuanLyDatBan:
 
     def xac_nhan_check_in(self, ma_phieu):
         phieu = self.tim_phieu_theo_ma(ma_phieu)
+    
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
+    
         if phieu.ban.trang_thai != "Da dat":
-            raise ValueError(f"Bàn '{phieu.ban.ma_ban}' hiện không ở trạng thái 'Da dat'!")
-
+            raise ValueError(
+                f"Bàn '{phieu.ban.ma_ban}' hiện không ở trạng thái 'Da dat'!"
+            )
+    
         phieu.trang_thai = "Dang phuc vu"
-        setattr(phieu, "trang_thai_phieu", "Dang phuc vu")
-        self._cap_nhat_trang_thai_cum_ban(phieu, "Dang phuc vu")
+        phieu.trang_thai_phieu = "Dang phuc vu"
+    
+        self._cap_nhat_trang_thai_cum_ban(
+            phieu, "Dang phuc vu"
+        )
+    
         self.luu_tat_ca_du_lieu()
         return True
 
@@ -476,35 +484,55 @@ class QuanLyDatBan:
         FMT = "%H:%M"
         danh_sach_canh_bao = []
         danh_sach_no_show = []
-
+    
         try:
             now_dt = datetime.strptime(gio_hien_tai_str, FMT)
         except ValueError:
             return {"canh_bao": [], "no_show": []}
-
+    
         for p in self.ds_phieu:
-            if getattr(p, 'da_thanh_toan', False) or p.ban.trang_thai != "Da dat":
+            if getattr(p, "da_thanh_toan", False):
                 continue
-
+    
+            if p.ban.trang_thai != "Da dat":
+                continue
+    
             if p.ngay_dat == ngay_hien_tai_str:
                 try:
                     booking_dt = datetime.strptime(p.gio_dat, FMT)
-                    phut_tre = (now_dt - booking_dt).total_seconds() / 60.0
-
+                    phut_tre = (
+                        now_dt - booking_dt
+                    ).total_seconds() / 60.0
+    
                     if phut_tre >= 30:
                         self._cap_nhat_trang_thai_cum_ban(p, "Trong")
                         p.trang_thai = "Bung keo"
-                        setattr(p.khach_hang, 'no_show_flag', True)
+                        p.trang_thai_phieu = "Bung keo"
+    
+                        setattr(
+                            p.khach_hang,
+                            "no_show_flag",
+                            True
+                        )
+    
                         danh_sach_no_show.append(p)
+    
                     elif phut_tre >= 15:
-                        danh_sach_canh_bao.append({"phieu": p, "phut_tre": int(phut_tre)})
+                        danh_sach_canh_bao.append({
+                            "phieu": p,
+                            "phut_tre": int(phut_tre)
+                        })
+    
                 except ValueError:
                     continue
-
+    
         if danh_sach_no_show:
             self.luu_tat_ca_du_lieu()
-
-        return {"canh_bao": danh_sach_canh_bao, "no_show": danh_sach_no_show}
+    
+        return {
+            "canh_bao": danh_sach_canh_bao,
+            "no_show": danh_sach_no_show
+        }
 
     # 8. TÌM KIẾM & THỐNG KÊ DOANH THU (CHUẨN 7 TRẠNG THÁI)
     def tim_phieu_theo_sdt_khach(self, sdt):
