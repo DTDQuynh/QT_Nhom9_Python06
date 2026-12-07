@@ -248,6 +248,8 @@ def _chuyen_dict_sang_ban(data):
         )
 
     raise ValueError(f"Loại bàn không hợp lệ: {loai_ban}")
+
+
 def load_phieu_json():
     du_lieu = _doc_danh_sach(FILE_PHIEU)
     danh_sach_phieu = []
@@ -270,7 +272,6 @@ def load_phieu_json():
             khach = KhachHang.from_dict(du_lieu_khach)
             ban = _chuyen_dict_sang_ban(item["ban"])
 
-            # Chỉ truyền những tham số constructor hỗ trợ
             phieu = PhieuDatBan(
                 ma_phieu=item["ma_phieu"],
                 khach_hang=khach,
@@ -289,7 +290,7 @@ def load_phieu_json():
                 phuong_thuc_tt=item.get("phuong_thuc_tt", "")
             )
 
-            # Gán các thuộc tính bổ sung sau khi khởi tạo
+            # Gán thuộc tính bổ sung sau khi tạo đối tượng
             phieu.han_thanh_toan = item.get("han_thanh_toan")
             phieu.da_thanh_toan = item.get("da_thanh_toan", False)
             phieu.ds_ban_gop = item.get("ds_ban_gop", [])
@@ -303,9 +304,6 @@ def load_phieu_json():
             ) from loi
 
     return danh_sach_phieu
-ợp lệ: {loai_ban}")
-
-
 
 
 def save_phieu_json(danh_sach_phieu):
