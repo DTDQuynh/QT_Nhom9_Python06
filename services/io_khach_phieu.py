@@ -247,9 +247,7 @@ def _chuyen_dict_sang_ban(data):
             khu_vuc=data.get("khu_vuc", "Phòng VIP")
         )
 
-    raise ValueError(f"Loại bàn không hợp lệ: {loai_ban}")
-
-
+    raise ValueError(f"Loại bàn không h
 def load_phieu_json():
     du_lieu = _doc_danh_sach(FILE_PHIEU)
     danh_sach_phieu = []
@@ -272,6 +270,7 @@ def load_phieu_json():
             khach = KhachHang.from_dict(du_lieu_khach)
             ban = _chuyen_dict_sang_ban(item["ban"])
 
+            # Chỉ truyền những tham số constructor hỗ trợ
             phieu = PhieuDatBan(
                 ma_phieu=item["ma_phieu"],
                 khach_hang=khach,
@@ -286,14 +285,14 @@ def load_phieu_json():
                 ),
                 so_khach=item.get("so_khach", 2),
                 ma_qr_coc=item.get("ma_qr_coc"),
-
-                # Bổ sung các trường còn thiếu
                 nguon_khach=item.get("nguon_khach", "Dat truoc"),
-                phuong_thuc_tt=item.get("phuong_thuc_tt", ""),
-                han_thanh_toan=item.get("han_thanh_toan"),
-                da_thanh_toan=item.get("da_thanh_toan", False),
-                ds_ban_gop=item.get("ds_ban_gop", [])
+                phuong_thuc_tt=item.get("phuong_thuc_tt", "")
             )
+
+            # Gán các thuộc tính bổ sung sau khi khởi tạo
+            phieu.han_thanh_toan = item.get("han_thanh_toan")
+            phieu.da_thanh_toan = item.get("da_thanh_toan", False)
+            phieu.ds_ban_gop = item.get("ds_ban_gop", [])
 
             danh_sach_phieu.append(phieu)
 
@@ -304,6 +303,9 @@ def load_phieu_json():
             ) from loi
 
     return danh_sach_phieu
+ợp lệ: {loai_ban}")
+
+
 
 
 def save_phieu_json(danh_sach_phieu):
