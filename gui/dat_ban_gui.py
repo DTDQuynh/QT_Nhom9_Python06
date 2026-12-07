@@ -14,15 +14,19 @@ from services.crawl_menu_service import lay_danh_sach_thuc_don
 
 
 class DatBanGUI(tk.Frame):
-    """Giao diện quản lý đặt bàn - Quyên."""
+    """Giao diện quản lý đặt bàn."""
 
     def __init__(self, parent, quan_ly, nguoi_dung=None):
         super().__init__(parent, bg="#F8FAFC")
 
         self.quan_ly = quan_ly
-        self.nguoi_dung=nguoi_dung
+        self.nguoi_dung = nguoi_dung
 
         self.ds_mon_dat = []
+        self.ban_phu_hop = []
+
+        # Lưu mã bàn được chọn từ sơ đồ bàn
+        self.ban_duoc_chon_tu_so_do = None
 
         try:
             if callable(lay_danh_sach_thuc_don):
@@ -30,10 +34,8 @@ class DatBanGUI(tk.Frame):
             else:
                 self.ds_thuc_don = []
         except Exception as e:
-            print(f"⚠️ Lỗi nạp thực đơn: {e}")
+            print(f"Lỗi nạp thực đơn: {e}")
             self.ds_thuc_don = []
-
-        self.ban_phu_hop = []
 
         self._tao_giao_dien()
 
@@ -41,26 +43,34 @@ class DatBanGUI(tk.Frame):
         self._nap_mon_dat_safe()
         self._nap_phieu_safe()
 
+    # ==================================================
+    # NẠP DỮ LIỆU AN TOÀN
+    # ==================================================
+
     def _nap_ban_safe(self):
         try:
-            if hasattr(self, '_nap_ban'):
+            if hasattr(self, "_nap_ban"):
                 self._nap_ban()
         except Exception as e:
             print(f"Lỗi nạp bàn: {e}")
 
     def _nap_mon_dat_safe(self):
         try:
-            if hasattr(self, '_nap_mon_dat'):
+            if hasattr(self, "_nap_mon_dat"):
                 self._nap_mon_dat()
         except Exception as e:
-            print(f" Lỗi nạp món đặt: {e}")
+            print(f"Lỗi nạp món đặt: {e}")
 
     def _nap_phieu_safe(self):
         try:
-            if hasattr(self, '_nap_phieu'):
+            if hasattr(self, "_nap_phieu"):
                 self._nap_phieu()
         except Exception as e:
-            print(f" Lỗi nạp phiếu: {e}")
+            print(f"Lỗi nạp phiếu: {e}")
+
+    # ==================================================
+    # GIAO DIỆN
+    # ==================================================
 
     def _tao_giao_dien(self):
         tk.Label(
@@ -114,10 +124,12 @@ class DatBanGUI(tk.Frame):
 
             entry = ttk.Entry(cell)
             entry.pack(fill=tk.X, pady=3)
+
             self.entries[key] = entry
 
         self.entries["ngay"].insert(
-            0, datetime.now().strftime("%d/%m/%Y")
+            0,
+            datetime.now().strftime("%d/%m/%Y")
         )
         self.entries["gio"].insert(0, "18:00")
         self.entries["so_khach"].insert(0, "2")
@@ -179,7 +191,10 @@ class DatBanGUI(tk.Frame):
         )
         self.combo_mon.pack(side=tk.LEFT, padx=4)
 
-        self.entry_so_luong = ttk.Entry(mon_frame, width=6)
+        self.entry_so_luong = ttk.Entry(
+            mon_frame,
+            width=6
+        )
         self.entry_so_luong.insert(0, "1")
         self.entry_so_luong.pack(side=tk.LEFT, padx=4)
 
@@ -210,7 +225,11 @@ class DatBanGUI(tk.Frame):
             ("tt", "Thành tiền", 140)
         ]:
             self.tree_mon.heading(col, text=title)
-            self.tree_mon.column(col, width=width, anchor="center")
+            self.tree_mon.column(
+                col,
+                width=width,
+                anchor="center"
+            )
 
         self.tree_mon.grid(
             row=4,
@@ -336,9 +355,16 @@ class DatBanGUI(tk.Frame):
             orient=tk.VERTICAL,
             command=self.tree.yview
         )
-        self.tree.configure(yscrollcommand=scrollbar.set)
 
-        self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.tree.configure(
+            yscrollcommand=scrollbar.set
+        )
+
+        self.tree.pack(
+            side=tk.LEFT,
+            fill=tk.BOTH,
+            expand=True
+        )
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
         # CÁC NÚT XỬ LÝ VÒNG ĐỜI PHIẾU
@@ -375,6 +401,79 @@ class DatBanGUI(tk.Frame):
             command=self._nap_phieu
         ).pack(side=tk.RIGHT, padx=4)
 
+    # ==================================================
+    # CHỌN BÀN TỪ SƠ ĐỒ
+    # ==================================================
+
+    def chon_ban_dat_truoc(self, ma_ban):
+        """Tự chọn bàn khi mở giao diện từ sơ đồ bàn."""
+
+        self.ban_duoc_chon_tu_so_do = ma_ban
+
+        self._nap_ban()
+
+        for index, ban in enumerate(self.ban_phu_hop):
+            if str(ban.ma_ban) == str(ma_ban):
+                self.combo_ban.current(index)
+                return
+
+        messagebox.showwarning(
+            "Không thể chọn bàn",
+            f"Bàn {ma_ban} hiện không còn trống "
+            "hoặc không đủ chỗ.",
+            parent=self
+        )
+
+    def mo_checkin_theo_ban(self, ma_ban):
+        """Tự tìm phiếu đặt bàn theo mã bàn và mở Check-in."""
+
+        self._nap_phieu()
+
+        for phieu in self.quan_ly.ds_phieu:
+            if str(phieu.ban.ma_ban) != str(ma_ban):
+                continue
+
+            trang_thai = self._lay_trang_thai(phieu)
+
+            if trang_thai in ("Cho coc", "Chờ cọc"):
+                ma_phieu = str(phieu.ma_phieu)
+
+                if self.tree.exists(ma_phieu):
+                    self.tree.selection_set(ma_phieu)
+                    self.tree.focus(ma_phieu)
+                    self.tree.see(ma_phieu)
+
+                messagebox.showwarning(
+                    "Chưa thanh toán cọc",
+                    f"Bàn {ma_ban} đang chờ cọc.\n"
+                    "Vui lòng xác nhận cọc trước khi Check-in.",
+                    parent=self
+                )
+                return
+
+            if trang_thai not in ("Da dat", "Đã đặt"):
+                continue
+
+            ma_phieu = str(phieu.ma_phieu)
+
+            if self.tree.exists(ma_phieu):
+                self.tree.selection_set(ma_phieu)
+                self.tree.focus(ma_phieu)
+                self.tree.see(ma_phieu)
+
+                self._check_in()
+                return
+
+        messagebox.showwarning(
+            "Không tìm thấy phiếu",
+            f"Không tìm thấy phiếu đặt hợp lệ "
+            f"cho bàn {ma_ban}.",
+            parent=self
+        )
+
+    # ==================================================
+    # NẠP BÀN
+    # ==================================================
 
     def _nap_ban(self):
         try:
@@ -396,10 +495,24 @@ class DatBanGUI(tk.Frame):
             for b in self.ban_phu_hop
         ]
 
-        if self.ban_phu_hop:
-            self.combo_ban.current(0)
-        else:
+        if not self.ban_phu_hop:
             self.combo_ban.set("Không có bàn phù hợp")
+            return
+
+        # Ưu tiên bàn được chọn từ sơ đồ
+        if self.ban_duoc_chon_tu_so_do:
+            for index, ban in enumerate(self.ban_phu_hop):
+                if str(ban.ma_ban) == str(
+                    self.ban_duoc_chon_tu_so_do
+                ):
+                    self.combo_ban.current(index)
+                    return
+
+        self.combo_ban.current(0)
+
+    # ==================================================
+    # NẠP THỰC ĐƠN
+    # ==================================================
 
     def _nap_mon_dat(self):
         self.combo_mon["values"] = [
@@ -410,6 +523,10 @@ class DatBanGUI(tk.Frame):
 
         if self.ds_thuc_don:
             self.combo_mon.current(0)
+
+    # ==================================================
+    # THÊM / XÓA MÓN
+    # ==================================================
 
     def _them_mon(self):
         index = self.combo_mon.current()
@@ -424,8 +541,10 @@ class DatBanGUI(tk.Frame):
 
         try:
             so_luong = int(self.entry_so_luong.get())
+
             if so_luong <= 0:
                 raise ValueError
+
         except ValueError:
             messagebox.showerror(
                 "Lỗi",
@@ -472,7 +591,8 @@ class DatBanGUI(tk.Frame):
             return
 
         ten_mon = self.tree_mon.item(
-            selected[0], "values"
+            selected[0],
+            "values"
         )[0]
 
         self.ds_mon_dat = [
@@ -498,7 +618,9 @@ class DatBanGUI(tk.Frame):
                 )
             )
 
-
+    # ==================================================
+    # TẠO PHIẾU ĐẶT BÀN
+    # ==================================================
 
     def _dat_ban(self):
         ten = self.entries["ten_kh"].get().strip()
@@ -509,8 +631,10 @@ class DatBanGUI(tk.Frame):
 
         try:
             so_khach = int(self.entries["so_khach"].get())
+
             if so_khach <= 0:
                 raise ValueError
+
         except ValueError:
             messagebox.showerror(
                 "Lỗi",
@@ -528,6 +652,7 @@ class DatBanGUI(tk.Frame):
             return
 
         hop_le, thong_bao = kiem_tra_sdt(sdt)
+
         if not hop_le:
             messagebox.showerror(
                 "Số điện thoại",
@@ -540,6 +665,7 @@ class DatBanGUI(tk.Frame):
             email,
             cho_phep_trong=True
         )
+
         if not hop_le:
             messagebox.showerror(
                 "Email",
@@ -551,6 +677,7 @@ class DatBanGUI(tk.Frame):
         hop_le, thong_bao = kiem_tra_ngay_gio(
             f"{ngay} {gio}"
         )
+
         if not hop_le:
             messagebox.showerror(
                 "Ngày giờ",
@@ -560,6 +687,16 @@ class DatBanGUI(tk.Frame):
             return
 
         self._nap_ban()
+
+        # Ưu tiên bàn được chọn từ sơ đồ
+        if self.ban_duoc_chon_tu_so_do:
+            for i, ban_trong in enumerate(self.ban_phu_hop):
+                if str(ban_trong.ma_ban) == str(
+                    self.ban_duoc_chon_tu_so_do
+                ):
+                    self.combo_ban.current(i)
+                    break
+
         index = self.combo_ban.current()
 
         if index < 0 or index >= len(self.ban_phu_hop):
@@ -573,7 +710,9 @@ class DatBanGUI(tk.Frame):
         ban = self.ban_phu_hop[index]
 
         if self.quan_ly.kiem_tra_trung_lich(
-            ban.ma_ban, ngay, gio
+            ban.ma_ban,
+            ngay,
+            gio
         ):
             messagebox.showerror(
                 "Trùng lịch",
@@ -604,8 +743,11 @@ class DatBanGUI(tk.Frame):
                 ds_mon_dat=self.ds_mon_dat
             )
 
-            # Tạo mã QR mô phỏng cho phiếu cần cọc
-            if getattr(phieu, "trang_thai_phieu", "") == "Cho coc":
+            if getattr(
+                phieu,
+                "trang_thai_phieu",
+                ""
+            ) == "Cho coc":
                 phieu.ma_qr_coc = (
                     "QR-" + uuid.uuid4().hex[:10].upper()
                 )
@@ -613,13 +755,18 @@ class DatBanGUI(tk.Frame):
 
             messagebox.showinfo(
                 "Thành công",
-                f"Đã tạo phiếu {ma_phieu} cho bàn {ban.ma_ban}.",
+                f"Đã tạo phiếu {ma_phieu} "
+                f"cho bàn {ban.ma_ban}.",
                 parent=self
             )
 
             self._nap_phieu()
 
-            if getattr(phieu, "trang_thai_phieu", "") == "Cho coc":
+            if getattr(
+                phieu,
+                "trang_thai_phieu",
+                ""
+            ) == "Cho coc":
                 self._hien_thi_qr(phieu)
 
             self._xoa_form()
@@ -631,7 +778,9 @@ class DatBanGUI(tk.Frame):
                 parent=self
             )
 
-
+    # ==================================================
+    # LẤY TRẠNG THÁI PHIẾU
+    # ==================================================
 
     def _lay_trang_thai(self, phieu):
         return getattr(
@@ -639,6 +788,10 @@ class DatBanGUI(tk.Frame):
             "trang_thai_phieu",
             getattr(phieu, "trang_thai", "")
         )
+
+    # ==================================================
+    # NẠP DANH SÁCH PHIẾU
+    # ==================================================
 
     def _nap_phieu(self):
         if not hasattr(self, "tree"):
@@ -654,9 +807,9 @@ class DatBanGUI(tk.Frame):
             sdt = str(p.khach_hang.sdt)
             trang_thai = self._lay_trang_thai(p)
 
-            # Tìm theo mã phiếu hoặc 4 số cuối điện thoại
             if tu_khoa:
                 khop_ma = tu_khoa in ma.lower()
+
                 khop_sdt = (
                     len(tu_khoa) <= 4
                     and sdt.endswith(tu_khoa)
@@ -681,6 +834,10 @@ class DatBanGUI(tk.Frame):
                 )
             )
 
+    # ==================================================
+    # LẤY PHIẾU ĐANG CHỌN
+    # ==================================================
+
     def _lay_phieu_dang_chon(self):
         selected = self.tree.selection()
 
@@ -692,35 +849,44 @@ class DatBanGUI(tk.Frame):
             )
             return None
 
-        return self.quan_ly.tim_phieu_theo_ma(selected[0])
+        return self.quan_ly.tim_phieu_theo_ma(
+            selected[0]
+        )
 
-  
+    # ==================================================
+    # CHECK-IN
+    # ==================================================
 
     def _check_in(self):
         phieu = self._lay_phieu_dang_chon()
+
         if not phieu:
             return
 
         trang_thai = self._lay_trang_thai(phieu)
 
-        if trang_thai == "Cho coc":
+        if trang_thai in ("Cho coc", "Chờ cọc"):
             messagebox.showwarning(
                 "Chưa thanh toán cọc",
-                "Phiếu đang chờ cọc. Hãy xác nhận cọc trước khi Check-in.",
+                "Phiếu đang chờ cọc. "
+                "Hãy xác nhận cọc trước khi Check-in.",
                 parent=self
             )
             return
 
-        if phieu.ban.trang_thai != "Da dat":
+        if phieu.ban.trang_thai not in ("Da dat", "Đã đặt"):
             messagebox.showwarning(
                 "Không thể Check-in",
-                f"Bàn hiện đang ở trạng thái: {phieu.ban.trang_thai}",
+                f"Bàn hiện đang ở trạng thái: "
+                f"{phieu.ban.trang_thai}",
                 parent=self
             )
             return
 
         try:
-            self.quan_ly.xac_nhan_check_in(phieu.ma_phieu)
+            self.quan_ly.xac_nhan_check_in(
+                phieu.ma_phieu
+            )
 
             phieu.trang_thai_phieu = "Dang phuc vu"
             phieu.trang_thai = "Dang phuc vu"
@@ -741,14 +907,20 @@ class DatBanGUI(tk.Frame):
                 parent=self
             )
 
-  
+    # ==================================================
+    # XÁC NHẬN CỌC
+    # ==================================================
 
     def _xac_nhan_coc(self):
         phieu = self._lay_phieu_dang_chon()
+
         if not phieu:
             return
 
-        if self._lay_trang_thai(phieu) != "Cho coc":
+        if self._lay_trang_thai(phieu) not in (
+            "Cho coc",
+            "Chờ cọc"
+        ):
             messagebox.showwarning(
                 "Không hợp lệ",
                 "Phiếu này không ở trạng thái Chờ cọc.",
@@ -790,16 +962,20 @@ class DatBanGUI(tk.Frame):
                 parent=self
             )
 
+    # ==================================================
+    # NO-SHOW / HỦY
+    # ==================================================
 
     def _no_show(self):
         phieu = self._lay_phieu_dang_chon()
+
         if not phieu:
             return
 
         if not messagebox.askyesno(
             "Xác nhận No-show / Hủy",
-            f"Bạn có chắc muốn đánh dấu phiếu {phieu.ma_phieu} "
-            "là Hủy/No-show không?",
+            f"Bạn có chắc muốn đánh dấu phiếu "
+            f"{phieu.ma_phieu} là Hủy/No-show không?",
             parent=self
         ):
             return
@@ -809,17 +985,17 @@ class DatBanGUI(tk.Frame):
 
             if trang_thai_cu != "Huy/No-show":
                 if hasattr(phieu, "cap_nhat_trang_thai"):
-                    phieu.cap_nhat_trang_thai("Huy/No-show")
+                    phieu.cap_nhat_trang_thai(
+                        "Huy/No-show"
+                    )
                 else:
                     phieu.trang_thai_phieu = "Huy/No-show"
 
-                # Đồng bộ trạng thái cũ nếu dự án đang sử dụng
                 phieu.trang_thai = "Huy/No-show"
 
                 # Trả bàn về trạng thái trống
                 phieu.ban.trang_thai = "Trong"
 
-                # Lưu lịch sử phiếu, không xóa khỏi JSON
                 self.quan_ly.luu_tat_ca_du_lieu()
 
             self._nap_phieu()
@@ -839,20 +1015,30 @@ class DatBanGUI(tk.Frame):
                 parent=self
             )
 
-
+    # ==================================================
+    # HIỂN THỊ QR CỌC
+    # ==================================================
 
     def _hien_thi_qr_phiếu(self):
         phieu = self._lay_phieu_dang_chon()
+
         if not phieu:
             return
 
         self._hien_thi_qr(phieu)
 
     def _hien_thi_qr(self, phieu):
-        ma_qr = getattr(phieu, "ma_qr_coc", None)
+        ma_qr = getattr(
+            phieu,
+            "ma_qr_coc",
+            None
+        )
 
         if not ma_qr:
-            ma_qr = "QR-" + uuid.uuid4().hex[:10].upper()
+            ma_qr = (
+                "QR-" + uuid.uuid4().hex[:10].upper()
+            )
+
             phieu.ma_qr_coc = ma_qr
             self.quan_ly.luu_tat_ca_du_lieu()
 
@@ -872,12 +1058,14 @@ class DatBanGUI(tk.Frame):
 
         tk.Label(
             popup,
-            text=f"Mã phiếu: {phieu.ma_phieu}\n"
-                 f"Khách hàng: {phieu.khach_hang.ten_kh}\n"
-                 f"Bàn: {phieu.ban.ma_ban}\n"
-                 f"Số tiền cọc: {phieu.tien_coc:,.0f}đ\n"
-                 f"Ngân hàng: Vietcombank\n"
-                 f"Nội dung: {ma_qr}",
+            text=(
+                f"Mã phiếu: {phieu.ma_phieu}\n"
+                f"Khách hàng: {phieu.khach_hang.ten_kh}\n"
+                f"Bàn: {phieu.ban.ma_ban}\n"
+                f"Số tiền cọc: {phieu.tien_coc:,.0f}đ\n"
+                f"Ngân hàng: Vietcombank\n"
+                f"Nội dung: {ma_qr}"
+            ),
             font=("Segoe UI", 10),
             justify=tk.LEFT
         ).pack(pady=8)
@@ -892,16 +1080,23 @@ class DatBanGUI(tk.Frame):
         )
         qr_canvas.pack(pady=10)
 
-        # Tạo hình minh họa QR mô phỏng, không phải QR ngân hàng thật
-        seed = hashlib.sha256(ma_qr.encode()).digest()
+        # QR mô phỏng
+        seed = hashlib.sha256(
+            ma_qr.encode()
+        ).digest()
 
         kich_thuoc = 29
         o = 7
 
         for row in range(kich_thuoc):
             for col in range(kich_thuoc):
-                byte = seed[(row * kich_thuoc + col) % len(seed)]
-                bit = (byte >> ((row + col) % 8)) & 1
+                byte = seed[
+                    (row * kich_thuoc + col) % len(seed)
+                ]
+
+                bit = (
+                    byte >> ((row + col) % 8)
+                ) & 1
 
                 if bit:
                     qr_canvas.create_rectangle(
@@ -915,7 +1110,10 @@ class DatBanGUI(tk.Frame):
 
         tk.Label(
             popup,
-            text="QR MÔ PHỎNG - KHÔNG DÙNG ĐỂ CHUYỂN KHOẢN THẬT",
+            text=(
+                "QR MÔ PHỎNG - KHÔNG DÙNG ĐỂ "
+                "CHUYỂN KHOẢN THẬT"
+            ),
             fg="#DC2626",
             font=("Segoe UI", 9, "bold"),
             wraplength=380
@@ -927,17 +1125,24 @@ class DatBanGUI(tk.Frame):
             command=popup.destroy
         ).pack(pady=12)
 
+    # ==================================================
+    # XÓA FORM
+    # ==================================================
 
     def _xoa_form(self):
         for entry in self.entries.values():
             entry.delete(0, tk.END)
 
         self.entries["ngay"].insert(
-            0, datetime.now().strftime("%d/%m/%Y")
+            0,
+            datetime.now().strftime("%d/%m/%Y")
         )
+
         self.entries["gio"].insert(0, "18:00")
         self.entries["so_khach"].insert(0, "2")
 
         self.ds_mon_dat = []
+        self.ban_duoc_chon_tu_so_do = None
+
         self._hien_thi_mon_dat()
         self._nap_ban()
