@@ -13,7 +13,7 @@ from services.crawl_menu_service import lay_danh_sach_thuc_don
 
 
 class DatBanGUI(tk.Frame):
-    """Giao diện quản lý đặt bàn hoàn chỉnh (4 phân hệ)."""
+    """Giao diện quản lý đặt bàn hoàn chỉnh theo đặc tả."""
 
     TABS = [
         ("cho_coc", "Chờ cọc"),
@@ -137,7 +137,7 @@ class DatBanGUI(tk.Frame):
         for m in ds:
             if isinstance(m, dict):
                 sl = float(m.get("so_luong", 1) or 1)
-                gia = float(m.get("don_gia", 0) or 0)
+                gia = float(m.get("don_gia", m.get("gia", 0)) or 0)
                 tt = m.get("thanh_tien")
                 tong += float(tt) if tt is not None else (sl * gia)
         return tong
@@ -156,7 +156,7 @@ class DatBanGUI(tk.Frame):
             font=("Segoe UI", 16, "bold"),
             bg="#FFFFFF",
             fg="#0F172A"
-        ).pack(side=tk.LEFT, padx=(0, 16))
+        ).pack(side=tk.LEFT, padx=(0, 14))
 
         ttk.Button(
             header_bar,
@@ -165,7 +165,7 @@ class DatBanGUI(tk.Frame):
         ).pack(side=tk.LEFT, padx=4)
 
         filter_box = tk.Frame(header_bar, bg="#F1F5F9", padx=8, pady=4)
-        filter_box.pack(side=tk.LEFT, padx=10)
+        filter_box.pack(side=tk.LEFT, padx=8)
 
         tk.Label(
             filter_box, text="Ngày:", bg="#F1F5F9", font=("Segoe UI", 9, "bold")
@@ -203,7 +203,7 @@ class DatBanGUI(tk.Frame):
             fg="#475569",
             font=("Segoe UI", 9, "italic")
         )
-        self.lbl_bo_loc_hien_tai.pack(side=tk.LEFT, padx=6)
+        self.lbl_bo_loc_hien_tai.pack(side=tk.LEFT, padx=4)
 
         tk.Button(
             header_bar,
@@ -218,7 +218,7 @@ class DatBanGUI(tk.Frame):
             command=self._mo_popup_tao_phieu_buoc_1
         ).pack(side=tk.RIGHT)
 
-        # 3. Khu vực cảnh báo & đếm ngược
+        # Khu vực cảnh báo & đếm ngược
         alert_container = tk.Frame(self, bg="#F8FAFC")
         alert_container.pack(fill=tk.X, padx=12, pady=4)
 
@@ -238,7 +238,7 @@ class DatBanGUI(tk.Frame):
 
         right_alert = tk.LabelFrame(
             alert_container,
-            text="⚠️ Cảnh báo khách trễ hẹn (>= 15 phút)",
+            text="⚠️ Cảnh báo khách trễ hẹn (15–30 phút)",
             font=("Segoe UI", 9, "bold"),
             bg="#FEF2F2",
             fg="#991B1B",
@@ -250,7 +250,7 @@ class DatBanGUI(tk.Frame):
         self.late_frame = tk.Frame(right_alert, bg="#FEF2F2")
         self.late_frame.pack(fill=tk.BOTH, expand=True)
 
-        # 4. Bảng danh sách phiếu đặt chia 5 tab
+        # Bảng danh sách phiếu đặt chia 5 tab
         center_box = tk.Frame(self, bg="#FFFFFF", bd=1, relief="solid", padx=8, pady=8)
         center_box.pack(fill=tk.BOTH, expand=True, padx=12, pady=(4, 10))
 
@@ -680,8 +680,9 @@ class DatBanGUI(tk.Frame):
             if int(getattr(b, "so_ghe", 0) or 0) < int(so_khach):
                 continue
             try:
+                # Kiểm tra không trùng lịch trong khoảng 2 giờ (120 phút)
                 trung = self.quan_ly.kiem_tra_trung_lich(
-                    b.ma_ban, ngay_str, gio_str, turn_time=105, buffer_time=15
+                    b.ma_ban, ngay_str, gio_str, turn_time=120, buffer_time=0
                 )
             except Exception:
                 trung = False
@@ -1090,11 +1091,11 @@ class DatBanGUI(tk.Frame):
             ma_ban = ds_ban[0].ma_ban
 
         ds_so = [
-            int(str(p.ma_phieu)[2:])
+            int(str(p.ma_phieu)[3:])
             for p in getattr(self.quan_ly, "ds_phieu", [])
-            if str(p.ma_phieu).startswith("PD") and str(p.ma_phieu)[2:].isdigit()
+            if str(p.ma_phieu).startswith("PDB") and str(p.ma_phieu)[3:].isdigit()
         ]
-        ma_phieu = f"PD{max(ds_so or [0]) + 1:02d}"
+        ma_phieu = f"PDB{max(ds_so or [0]) + 1:03d}"
 
         try:
             phieu = self.quan_ly.dat_ban_moi(
@@ -1132,8 +1133,7 @@ class DatBanGUI(tk.Frame):
                 parent=self
             )
 
-            if trang_thai == "Cho coc":
-                self._hien_thi_qr(phieu)
+            self._hien_thi_qr(phieu)
 
         except Exception as e:
             messagebox.showerror("Không thể đặt bàn", str(e), parent=self)
@@ -1222,7 +1222,7 @@ class DatBanGUI(tk.Frame):
                 continue
 
             phut_tre = int((now_dt - hen_dt).total_seconds() // 60)
-            if phut_tre >= 15:
+            if 15 <= phut_tre <= 30:
                 co_tre = True
                 row = tk.Frame(self.late_frame, bg="#FEF2F2")
                 row.pack(fill=tk.X, pady=1)
@@ -1243,7 +1243,7 @@ class DatBanGUI(tk.Frame):
         if not co_tre:
             tk.Label(
                 self.late_frame,
-                text="Không có khách trễ >= 15 phút.",
+                text="Không có khách trễ 15–30 phút.",
                 bg="#FEF2F2",
                 fg="#991B1B",
                 font=("Segoe UI", 9, "italic")
@@ -1880,23 +1880,18 @@ class DatBanGUI(tk.Frame):
             try:
                 self.quan_ly.thanh_toan_phieu(phieu.ma_phieu, phuong_thuc_tt=cb_pt.get())
                 self.quan_ly.xac_nhan_don_xong(phieu.ban.ma_ban)
-                if hasattr(phieu.khach_hang, "them_hoa_don"):
-                    phieu.khach_hang.them_hoa_don({
-                        "ma_phieu": phieu.ma_phieu,
-                        "ngay": phieu.ngay_dat,
-                        "tong_tien": tong_bill,
-                        "da_coc": coc,
-                        "thuc_thu": con_lai,
-                        "phuong_thuc": cb_pt.get(),
-                    })
-                    self.quan_ly.luu_tat_ca_du_lieu()
+                for ma_phu in list(getattr(phieu, "ds_ban_gop", []) or []):
+                    try:
+                        self.quan_ly.xac_nhan_don_xong(ma_phu)
+                    except Exception:
+                        pass
 
                 win.destroy()
                 self._chon_tab("hoan_thanh")
                 self._lam_moi_tat_ca()
                 messagebox.showinfo(
                     "Thanh toán thành công",
-                    f"Đã thanh toán phiếu {phieu.ma_phieu} và trả bàn {phieu.ban.ma_ban} về Trống.",
+                    f"Đã thanh toán phiếu {phieu.ma_phieu}, lưu lịch sử hóa đơn và trả bàn {phieu.ban.ma_ban} về Trống.",
                     parent=self
                 )
             except Exception as e:
