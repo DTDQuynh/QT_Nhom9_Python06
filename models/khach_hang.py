@@ -12,7 +12,8 @@ class KhachHang:
         so_lan_no_show=0,
         tong_chi_tieu=0.0,
         mon_hay_goi=None,
-        ghi_chu_dac_biet=""
+        ghi_chu_dac_biet="",
+        lich_su_hoa_don=None
     ):
         self.ma_kh = ma_kh
         self.ten_kh = ten_kh
@@ -24,6 +25,7 @@ class KhachHang:
         self.tong_chi_tieu = float(tong_chi_tieu)
         self.mon_hay_goi = list(mon_hay_goi or [])
         self.ghi_chu_dac_biet = str(ghi_chu_dac_biet)
+        self.lich_su_hoa_don = list(lich_su_hoa_don or [])
 
         if self.so_lan_no_show < 0:
             raise ValueError("Số lần không đến không được âm!")
@@ -94,6 +96,11 @@ class KhachHang:
 
         self.tong_chi_tieu += so_tien
 
+    def them_hoa_don(self, hoa_don):
+        """Lưu lịch sử hóa đơn cho khách hàng."""
+        if isinstance(hoa_don, dict):
+            self.lich_su_hoa_don.append(hoa_don)
+
     def to_dict(self):
         return {
             "ma_kh": self.ma_kh,
@@ -104,7 +111,8 @@ class KhachHang:
             "so_lan_no_show": self.so_lan_no_show,
             "tong_chi_tieu": self.tong_chi_tieu,
             "mon_hay_goi": self.mon_hay_goi,
-            "ghi_chu_dac_biet": self.ghi_chu_dac_biet
+            "ghi_chu_dac_biet": self.ghi_chu_dac_biet,
+            "lich_su_hoa_don": self.lich_su_hoa_don
         }
 
     @classmethod
@@ -118,7 +126,8 @@ class KhachHang:
             so_lan_no_show=data.get("so_lan_no_show", 0),
             tong_chi_tieu=data.get("tong_chi_tieu", 0),
             mon_hay_goi=data.get("mon_hay_goi", []),
-            ghi_chu_dac_biet=data.get("ghi_chu_dac_biet", "")
+            ghi_chu_dac_biet=data.get("ghi_chu_dac_biet", ""),
+            lich_su_hoa_don=data.get("lich_su_hoa_don", [])
         )
 
     def __str__(self):
