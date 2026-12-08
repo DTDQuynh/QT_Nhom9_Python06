@@ -1,4 +1,3 @@
-
 import json
 import os
 import shutil
@@ -52,7 +51,7 @@ def _doc_json(path, mac_dinh):
     except FileNotFoundError:
         return mac_dinh
 
-    except json.JSONDecodeError as loi:
+    except json.JSONDecodeError:
         try:
             _tao_ban_sao(path, ".corrupt")
         except OSError as loi_sao_luu:
@@ -197,57 +196,46 @@ def load_khach_json():
 
 
 def save_khach_json(danh_sach_khach):
-    _kiem_tra_danh_sach(
-        danh_sach_khach,
-        "Danh sách khách hàng"
-    )
-
-    du_lieu = []
-
-    for vi_tri, khach in enumerate(danh_sach_khach, start=1):
-        if not isinstance(khach, KhachHang):
-            raise TypeError(
-                f"Phần tử thứ {vi_tri} phải là KhachHang."
-            )
-
-        du_lieu.append(khach.to_dict())
-
-    _ghi_json(
-        FILE_KHACH,
-        _chuyen_sang_json(du_lieu)
-    )
+    _kiem_tra_danh_sach(danh_sach_khach, "danh_sach_khach")
+    du_lieu_ghi = [_chuyen_sang_json(kh) for kh in danh_sach_khach]
+    _ghi_json(FILE_KHACH, du_lieu_ghi)
 
 
-def _chuyen_dict_sang_ban(data):
-    if not isinstance(data, dict):
-        raise TypeError("Thông tin bàn phải là Dictionary.")
+def _dung_doi_tuong_ban(du_lieu_ban):
+    if not isinstance(du_lieu_ban, dict):
+        raise TypeError("Dữ liệu bàn phải là Dictionary.")
 
-    loai_ban = data.get("loai_ban")
+    loai = str(du_lieu_ban.get("loai_ban", "")).strip()
+    ma_ban = du_lieu_ban["ma_ban"]
+    so_ghe = int(du_lieu_ban.get("so_ghe", 2))
+    trang_thai = du_lieu_ban.get("trang_thai", "Trong")
+    don_gia_ban = float(du_lieu_ban.get("don_gia_ban", 0.0))
+    x = du_lieu_ban.get("x")
+    y = du_lieu_ban.get("y")
+    khu_vuc = du_lieu_ban.get("khu_vuc", "Phòng VIP" if loai == "BanVIP" else "Tầng 1")
 
-    if loai_ban == "BanThuong":
-        return BanThuong(
-            data["ma_ban"],
-            data["so_ghe"],
-            data["trang_thai"],
-            data["don_gia_ban"],
-            x=data.get("x"),
-            y=data.get("y"),
-            khu_vuc=data.get("khu_vuc", "Tầng 1")
-        )
-
-    elif loai_ban == "BanVIP":
+    if loai == "BanVIP" or "phu_phi" in du_lieu_ban:
+        phu_phi = float(du_lieu_ban.get("phu_phi", 0.0))
         return BanVIP(
-            data["ma_ban"],
-            data["so_ghe"],
-            data["trang_thai"],
-            data["don_gia_ban"],
-            data.get("phu_phi", 0),
-            x=data.get("x"),
-            y=data.get("y"),
-            khu_vuc=data.get("khu_vuc", "Phòng VIP")
+            ma_ban=ma_ban,
+            so_ghe=so_ghe,
+            trang_thai=trang_thai,
+            don_gia_ban=don_gia_ban,
+            phu_phi=phu_phi,
+            x=x,
+            y=y,
+            khu_vuc=khu_vuc
         )
 
-    raise ValueError(f"Loại bàn không hợp lệ: {loai_ban}")
+    return BanThuong(
+        ma_ban=ma_ban,
+        so_ghe=so_ghe,
+        trang_thai=trang_thai,
+        don_gia_ban=don_gia_ban,
+        x=x,
+        y=y,
+        khu_vuc=khu_vuc
+    )
 
 
 def load_phieu_json():
@@ -257,20 +245,13 @@ def load_phieu_json():
     for vi_tri, item in enumerate(du_lieu, start=1):
         try:
             if not isinstance(item, dict):
-                raise TypeError(
-                    "Mỗi phiếu đặt phải là Dictionary."
-                )
+                raise TypeError("Mỗi phiếu đặt phải là Dictionary.")
 
-            du_lieu_khach = item["khach_hang"]
-
-            if not isinstance(du_lieu_khach, dict):
-                raise TypeError(
-                    "Thông tin khách hàng trong phiếu "
-                    "phải là Dictionary."
-                )
-
-            khach = KhachHang.from_dict(du_lieu_khach)
-            ban = _chuyen_dict_sang_ban(item["ban"])
+            khach = KhachHang.from_dict(item["khach_hang"])
+            ban = _dung_doi_tuong_ban(item["ban"])
+            trang_thai = item.get("trang_thai_phieu") or item.get("trang_thai") or "Da dat"
+            so_khach_raw = item.get("so_khach", ban.so_ghe)
+            so_khach = int(so_khach_raw) if int(so_khach_raw) <= ban.so_ghe else ban.so_ghe
 
             phieu = PhieuDatBan(
                 ma_phieu=item["ma_phieu"],
@@ -278,62 +259,31 @@ def load_phieu_json():
                 ban=ban,
                 ngay_dat=item["ngay_dat"],
                 gio_dat=item["gio_dat"],
-                ds_mon_dat=item.get("ds_mon_dat", []),
-                tien_coc=item.get("tien_coc"),
-                trang_thai_phieu=item.get(
-                    "trang_thai_phieu",
-                    item.get("trang_thai", "Da xac nhan")
-                ),
-                so_khach=item.get("so_khach", 2),
+                ds_mon_dat=list(item.get("ds_mon_dat") or []),
+                tien_coc=item.get("tien_coc", 0.0),
+                trang_thai_phieu=trang_thai,
+                so_khach=max(1, so_khach),
                 ma_qr_coc=item.get("ma_qr_coc"),
                 nguon_khach=item.get("nguon_khach", "Dat truoc"),
-                phuong_thuc_tt=item.get("phuong_thuc_tt", "")
+                phuong_thuc_tt=item.get("phuong_thuc_tt", ""),
+                han_thanh_toan=item.get("han_thanh_toan"),
+                da_thanh_toan=bool(item.get("da_thanh_toan", False)),
+                ds_ban_gop=list(item.get("ds_ban_gop") or [])
             )
-
-            # Gán thuộc tính bổ sung sau khi tạo đối tượng
-            phieu.han_thanh_toan = item.get("han_thanh_toan")
-            phieu.da_thanh_toan = item.get("da_thanh_toan", False)
-            phieu.ds_ban_gop = item.get("ds_ban_gop", [])
-
             danh_sach_phieu.append(phieu)
 
         except (KeyError, TypeError, ValueError) as loi:
             raise ValueError(
-                f"Dữ liệu phiếu đặt ở dòng {vi_tri} "
-                f"không hợp lệ: {loi}"
+                f"Dữ liệu phiếu đặt ở dòng {vi_tri} không hợp lệ: {loi}"
             ) from loi
 
     return danh_sach_phieu
 
 
 def save_phieu_json(danh_sach_phieu):
-    _kiem_tra_danh_sach(
-        danh_sach_phieu,
-        "Danh sách phiếu đặt"
-    )
-
-    du_lieu = []
-
-    for vi_tri, phieu in enumerate(danh_sach_phieu, start=1):
-        if not isinstance(phieu, PhieuDatBan):
-            raise TypeError(
-                f"Phần tử thứ {vi_tri} phải là PhieuDatBan."
-            )
-
-        du_lieu.append(phieu.to_dict())
-
-    _ghi_json(
-        FILE_PHIEU,
-        _chuyen_sang_json(du_lieu)
-    )
-
-
-def _tao_admin_mac_dinh():
-    return NguoiDung(
-        "admin",
-        "123456",
-        "Admin"
-    )
+    _kiem_tra_danh_sach(danh_sach_phieu, "danh_sach_phieu")
+    du_lieu_ghi = [_chuyen_sang_json(p) for p in danh_sach_phieu]
+    _ghi_json(FILE_PHIEU, du_lieu_ghi)
 
 
 def load_users_json():
@@ -343,75 +293,25 @@ def load_users_json():
     for vi_tri, item in enumerate(du_lieu, start=1):
         try:
             if not isinstance(item, dict):
-                raise TypeError(
-                    "Mỗi tài khoản phải là Dictionary."
+                raise TypeError("Mỗi người dùng phải là Dictionary.")
+            if hasattr(NguoiDung, "from_dict") and callable(NguoiDung.from_dict):
+                u = NguoiDung.from_dict(item)
+            else:
+                u = NguoiDung(
+                    ten_dang_nhap=item["ten_dang_nhap"],
+                    mat_khau=item["mat_khau"],
+                    vai_tro=item.get("vai_tro", "LeTan")
                 )
-
-            ten_dang_nhap = item.get("ten_dang_nhap")
-            mat_khau = item.get("mat_khau")
-            ho_ten = item.get("ho_ten", ten_dang_nhap)
-            vai_tro = (
-                item.get("vai_tro")
-                or item.get("vai-tro")
-                or "PhucVu"
-            )
-
-            if not ten_dang_nhap or not mat_khau:
-                raise ValueError(
-                    "Thiếu tên đăng nhập hoặc mật khẩu."
-                )
-
-            user = NguoiDung(
-                ten_dang_nhap=ten_dang_nhap,
-                mat_khau=mat_khau,
-                ho_ten=ho_ten,
-                vai_tro=vai_tro
-            )
-
-            danh_sach_users.append(user)
-
+            danh_sach_users.append(u)
         except (KeyError, TypeError, ValueError) as loi:
             raise ValueError(
-                f"Dữ liệu tài khoản ở dòng {vi_tri} "
-                f"không hợp lệ: {loi}"
+                f"Dữ liệu người dùng ở dòng {vi_tri} không hợp lệ: {loi}"
             ) from loi
-
-    if not danh_sach_users:
-        quan_ly_mac_dinh = NguoiDung(
-            ten_dang_nhap="quanly01",
-            mat_khau="quanly123",
-            ho_ten="Quản Lý Mặc Định",
-            vai_tro="QuanLy"
-        )
-
-        danh_sach_users.append(quan_ly_mac_dinh)
-        save_users_json(danh_sach_users)
-
-        print(
-            "Đã tạo tài khoản Quản lý mặc định: "
-            "ten_dang_nhap:quanly01, mat_khau:quanly123."
-        )
 
     return danh_sach_users
 
 
 def save_users_json(danh_sach_users):
-    _kiem_tra_danh_sach(
-        danh_sach_users,
-        "Danh sách người dùng"
-    )
-
-    du_lieu = []
-
-    for vi_tri, user in enumerate(danh_sach_users, start=1):
-        if not isinstance(user, NguoiDung):
-            raise TypeError(
-                f"Phần tử thứ {vi_tri} phải là NguoiDung."
-            )
-
-        du_lieu.append(user.to_dict())
-
-    _ghi_json(
-        FILE_USERS,
-        _chuyen_sang_json(du_lieu)
-    )
+    _kiem_tra_danh_sach(danh_sach_users, "danh_sach_users")
+    du_lieu_ghi = [_chuyen_sang_json(u) for u in danh_sach_users]
+    _ghi_json(FILE_USERS, du_lieu_ghi)
