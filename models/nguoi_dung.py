@@ -1,18 +1,34 @@
 class NguoiDung:
-    VAI_TRO_HOP_LE = ["QuanLy", "LeTan", "ThuNgan", "PhucVu"]
+    VAI_TRO_HOP_LE = [
+        "QuanLy",
+        "LeTan",
+        "ThuNgan",
+        "PhucVu"
+    ]
 
     QUYEN_HAN = {
         "QuanLy": "all",
+
         "ThuNgan": {
-            "thanh_toan", "in_tam_tinh",
-            "xem_ds_phieu", "xem_ds_ban"
+            "thanh_toan",
+            "in_tam_tinh",
+            "xem_ds_phieu",
+            "xem_ds_ban"
         },
+
         "PhucVu": {
-            "chuyen_dang_don", "cap_nhat_mon", "xem_ds_ban"
+            "chuyen_dang_don",
+            "cap_nhat_mon",
+            "xem_ds_ban"
         },
+
         "LeTan": {
-            "dat_ban", "check_in", "doi_ban",
-            "chuyen_hang_cho", "xem_ds_ban", "xem_ds_phieu"
+            "dat_ban",
+            "check_in",
+            "doi_ban",
+            "chuyen_hang_cho",
+            "xem_ds_ban",
+            "xem_ds_phieu"
         }
     }
 
@@ -28,74 +44,77 @@ class NguoiDung:
         self.mat_khau = mat_khau
         self.vai_tro = vai_tro
         self.ho_ten = ho_ten
-        self.trang_thai = self._chuyen_bool(trang_thai)
-
-    @staticmethod
-    def _chuyen_bool(value):
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, str):
-            return value.strip().lower() in ("true", "1", "yes", "co", "có")
-        return bool(value)
+        self.trang_thai = bool(trang_thai)
 
     @property
     def ten_dang_nhap(self):
         return self.__ten_dang_nhap
 
     @ten_dang_nhap.setter
-    def ten_dang_nhap(self, value):
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError("Tên đăng nhập không được để trống!")
-        self.__ten_dang_nhap = value.strip()
+    def ten_dang_nhap(self, ten_dang_nhap):
+        if (
+            not isinstance(ten_dang_nhap, str)
+            or not ten_dang_nhap.strip()
+        ):
+            raise ValueError(
+                "Tên đăng nhập không được để trống."
+            )
+
+        self.__ten_dang_nhap = ten_dang_nhap.strip()
 
     @property
     def mat_khau(self):
         return self.__mat_khau
 
     @mat_khau.setter
-    def mat_khau(self, value):
-        if not isinstance(value, str) or len(value.strip()) < 6:
-            raise ValueError("Mật khẩu phải có ít nhất 6 ký tự!")
-        self.__mat_khau = value.strip()
+    def mat_khau(self, mat_khau):
+        if (
+            not isinstance(mat_khau, str)
+            or len(mat_khau.strip()) < 6
+        ):
+            raise ValueError(
+                "Mật khẩu phải có ít nhất 6 ký tự."
+            )
+
+        self.__mat_khau = mat_khau.strip()
 
     @property
     def vai_tro(self):
         return self.__vai_tro
 
     @vai_tro.setter
-    def vai_tro(self, value):
-        if not isinstance(value, str):
-            raise ValueError("Vai trò không hợp lệ!")
-
-        value = value.strip()
-
-        # Tương thích dữ liệu cũ dùng tên Admin
-        if value.lower() == "admin":
-            value = "QuanLy"
-
-        if value not in self.VAI_TRO_HOP_LE:
+    def vai_tro(self, vai_tro):
+        if (
+            not isinstance(vai_tro, str)
+            or vai_tro.strip() not in self.VAI_TRO_HOP_LE
+        ):
             raise ValueError(
-                "Vai trò chỉ gồm: QuanLy, LeTan, ThuNgan, PhucVu"
+                "Vai trò không hợp lệ. "
+                "Chỉ chấp nhận QuanLy, LeTan, ThuNgan, PhucVu."
             )
 
-        self.__vai_tro = value
+        self.__vai_tro = vai_tro.strip()
 
     @property
     def ho_ten(self):
         return self.__ho_ten
 
     @ho_ten.setter
-    def ho_ten(self, value):
-        if not isinstance(value, str) or not value.strip():
+    def ho_ten(self, ho_ten):
+        if not isinstance(ho_ten, str) or not ho_ten.strip():
             self.__ho_ten = self.ten_dang_nhap
         else:
-            self.__ho_ten = value.strip()
+            self.__ho_ten = ho_ten.strip()
 
     def co_quyen_thao_tac(self, hanh_dong):
-        if not self.trang_thai:
+        if not getattr(self, "trang_thai", True):
             return False
 
         hanh_dong = str(hanh_dong).strip().lower()
+
+        if self.vai_tro == "QuanLy":
+            return True
+
         quyen = self.QUYEN_HAN.get(self.vai_tro)
 
         if quyen == "all":
@@ -103,7 +122,8 @@ class NguoiDung:
 
         if isinstance(quyen, set):
             return hanh_dong in {
-                str(item).strip().lower() for item in quyen
+                str(item).strip().lower()
+                for item in quyen
             }
 
         return False
@@ -114,9 +134,9 @@ class NguoiDung:
     def to_dict(self):
         return {
             "ten_dang_nhap": self.ten_dang_nhap,
+            "ho_ten": self.ho_ten,
             "mat_khau": self.mat_khau,
             "vai_tro": self.vai_tro,
-            "ho_ten": self.ho_ten,
             "trang_thai": self.trang_thai
         }
 
@@ -131,8 +151,14 @@ class NguoiDung:
         )
 
     def __str__(self):
-        trang_thai = "Hoạt động" if self.trang_thai else "Bị khóa"
+        trang_thai = (
+            "Hoạt động"
+            if self.trang_thai
+            else "Bị khóa"
+        )
+
         return (
-            f"{self.ho_ten} ({self.ten_dang_nhap}) - "
+            f"{self.ho_ten} "
+            f"({self.ten_dang_nhap}) - "
             f"{self.vai_tro} - {trang_thai}"
         )
