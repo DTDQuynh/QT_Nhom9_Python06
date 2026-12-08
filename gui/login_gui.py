@@ -13,7 +13,7 @@ class LoginFrame(tk.Frame):
         self.tao_giao_dien()
 
     def tao_giao_dien(self):
-        # Khung dang nhap 
+        # Khung dang nhap
         card = tk.Frame(
             self,
             bg=config.COLOR_CARD,
@@ -53,7 +53,6 @@ class LoginFrame(tk.Frame):
         self.entry_user.pack(fill=tk.X, pady=(5, 15), ipady=4)
         self.entry_user.focus_set()
 
-        
         tk.Label(
             card,
             text="Mật khẩu:",
@@ -97,7 +96,6 @@ class LoginFrame(tk.Frame):
         )
         btn_login.pack(fill=tk.X, ipady=7)
 
-        
         self.entry_pass.bind("<Return>", lambda event: self.xu_ly_dang_nhap())
 
     def chuyen_doi_hien_mat_khau(self):
@@ -111,7 +109,17 @@ class LoginFrame(tk.Frame):
             self.hien_mat_khau = True
 
     def xu_ly_dang_nhap(self):
-                nguoi_dung = self.quan_ly.dang_nhap(ten_dn, mat_khau)
+        ten_dn = self.entry_user.get().strip()
+        mat_khau = self.entry_pass.get().strip()
+
+        if not ten_dn or not mat_khau:
+            messagebox.showwarning(
+                "Thiếu thông tin",
+                "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!"
+            )
+            return
+
+        nguoi_dung = self.quan_ly.dang_nhap(ten_dn, mat_khau)
 
         if nguoi_dung is None:
             messagebox.showerror(
