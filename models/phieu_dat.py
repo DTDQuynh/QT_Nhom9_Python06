@@ -184,18 +184,12 @@ class PhieuDatBan:
         except (ValueError, TypeError):
             return False
 
-    def cap_nhat_trang_thai(self, trang_thai_moi):
-        if trang_thai_moi not in self.CAC_TRANG_THAI:
+        def cap_nhat_trang_thai(self, trang_thai):
+        if trang_thai not in self.CAC_TRANG_THAI:
             raise ValueError("Trạng thái phiếu không hợp lệ!")
 
-        trang_thai_cu = self.trang_thai_phieu
-        self.trang_thai = trang_thai_moi
-
-        if (
-            trang_thai_moi == "Huy/No-show"
-            and trang_thai_cu != "Huy/No-show"
-        ):
-            self.khach_hang.cap_nhat_no_show()
+        self.trang_thai_phieu = trang_thai
+        self.trang_thai = trang_thai
 
     def them_mon_dat(self, mon):
         if not isinstance(mon, dict):
