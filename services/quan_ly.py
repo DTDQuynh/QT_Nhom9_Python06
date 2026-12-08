@@ -158,7 +158,7 @@ class QuanLyDatBan:
 
             if str(p.ngay_dat).strip() != ngay_chuan:
                 continue
-            if getattr(p, 'da_thanh_toan', False) or getattr(p, 'trang_thai', '') in ["Da thanh toan", "Da huy", "Bung keo"]:
+            if getattr(p, 'da_thanh_toan', False) or getattr(p, 'trang_thai', '') in ["Da thanh toan", "Hoan tat", "Da huy", "Bung keo", "Huy/No-show"]:
                 continue
 
             try:
@@ -195,9 +195,12 @@ class QuanLyDatBan:
         if ds_mon_dat_truoc is None:
             ds_mon_dat_truoc = []
 
-        don_gia_ban = getattr(ban, 'don_gia_ban', 0)
-        phu_phi_vip = getattr(ban, 'phu_phi', 0)
-        tong_tien_mon = sum(item.get('don_gia', 0) * item.get('so_luong', 1) for item in ds_mon_dat_truoc)
+        don_gia_ban = float(getattr(ban, 'don_gia_ban', 0) or 0)
+        phu_phi_vip = float(getattr(ban, 'phu_phi', 0) or 0)
+        tong_tien_mon = sum(
+            float(item.get('don_gia', item.get('gia', 0)) or 0) * int(item.get('so_luong', 1) or 1)
+            for item in ds_mon_dat_truoc
+        )
 
         tong_du_kien = don_gia_ban + phu_phi_vip + tong_tien_mon
         tien_coc = int(round(tong_du_kien * TY_LE_COC_MAC_DINH, -3))
@@ -244,12 +247,14 @@ class QuanLyDatBan:
             trang_thai_phieu = "Da dat"
             ban.trang_thai = "Da dat"
 
-        phieu = PhieuDatBan(ma_phieu, khach, ban, ngay_dat, gio_dat, ds_mon_dat, tien_coc)
-        setattr(phieu, 'so_khach', so_khach)
-        setattr(phieu, 'trang_thai_phieu', trang_thai_phieu)
-        setattr(phieu, 'trang_thai', trang_thai_phieu)
-        setattr(phieu, 'han_thanh_toan', han_thanh_toan)
-
+        phieu = PhieuDatBan(
+            ma_phieu, khach, ban, ngay_dat, gio_dat,
+            ds_mon_dat=ds_mon_dat or [],
+            tien_coc=tien_coc,
+            trang_thai_phieu=trang_thai_phieu,
+            so_khach=so_khach,
+            han_thanh_toan=han_thanh_toan
+        )
         self.ds_phieu.append(phieu)
         self.luu_tat_ca_du_lieu()
         return phieu
@@ -403,22 +408,22 @@ class QuanLyDatBan:
 
     def xac_nhan_check_in(self, ma_phieu):
         phieu = self.tim_phieu_theo_ma(ma_phieu)
-    
+
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
-    
+
         if phieu.ban.trang_thai != "Da dat":
             raise ValueError(
                 f"Bàn '{phieu.ban.ma_ban}' hiện không ở trạng thái 'Da dat'!"
             )
-    
+
         phieu.trang_thai = "Dang phuc vu"
         phieu.trang_thai_phieu = "Dang phuc vu"
-    
+
         self._cap_nhat_trang_thai_cum_ban(
             phieu, "Dang phuc vu"
         )
-    
+
         self.luu_tat_ca_du_lieu()
         return True
 
@@ -441,9 +446,11 @@ class QuanLyDatBan:
         phieu.trang_thai = trang_thai_huy
         setattr(phieu, "trang_thai_phieu", trang_thai_huy)
         if la_no_show:
-            setattr(phieu.khach_hang, "no_show_flag", True)
+            if hasattr(phieu.khach_hang, "cap_nhat_no_show"):
+                phieu.khach_hang.cap_nhat_no_show()
+            else:
+                setattr(phieu.khach_hang, "no_show_flag", True)
 
-        # KHÔNG gọi self.ds_phieu.remove(phieu) để giữ lại lịch sử thống kê
         self.luu_tat_ca_du_lieu()
         return True
 
@@ -470,12 +477,29 @@ class QuanLyDatBan:
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
 
+        tong_bill = float(phieu.tinh_tong_tien_phieu())
+        coc = float(getattr(phieu, "tien_coc", 0.0) or 0.0)
         so_tien_con_tra = phieu.tinh_thanh_toan_du_kien()
+
         setattr(phieu, 'da_thanh_toan', True)
         setattr(phieu, 'phuong_thuc_tt', phuong_thuc_tt)
         phieu.trang_thai = "Da thanh toan"
         setattr(phieu, 'trang_thai_phieu', "Da thanh toan")
-        self._cap_nhat_trang_thai_cum_ban(phieu, "Dang don")
+        self._cap_nhat_trang_thai_cum_ban(phieu, "Trong")
+
+        if hasattr(phieu.khach_hang, "tich_luy_doanh_thu"):
+            phieu.khach_hang.tich_luy_doanh_thu(tong_bill)
+        if hasattr(phieu.khach_hang, "them_hoa_don"):
+            phieu.khach_hang.them_hoa_don({
+                "ma_phieu": phieu.ma_phieu,
+                "ngay_dat": phieu.ngay_dat,
+                "gio_dat": phieu.gio_dat,
+                "ma_ban": phieu.ban.ma_ban,
+                "tong_tien": tong_bill,
+                "tien_coc": coc,
+                "so_tien_con_tra": so_tien_con_tra,
+                "phuong_thuc_tt": phuong_thuc_tt,
+            })
 
         self.luu_tat_ca_du_lieu()
         return so_tien_con_tra
@@ -484,51 +508,50 @@ class QuanLyDatBan:
         FMT = "%H:%M"
         danh_sach_canh_bao = []
         danh_sach_no_show = []
-    
+
         try:
             now_dt = datetime.strptime(gio_hien_tai_str, FMT)
         except ValueError:
             return {"canh_bao": [], "no_show": []}
-    
+
         for p in self.ds_phieu:
             if getattr(p, "da_thanh_toan", False):
                 continue
-    
+
             if p.ban.trang_thai != "Da dat":
                 continue
-    
+
             if p.ngay_dat == ngay_hien_tai_str:
                 try:
                     booking_dt = datetime.strptime(p.gio_dat, FMT)
                     phut_tre = (
                         now_dt - booking_dt
                     ).total_seconds() / 60.0
-    
+
                     if phut_tre >= 30:
                         self._cap_nhat_trang_thai_cum_ban(p, "Trong")
                         p.trang_thai = "Bung keo"
                         p.trang_thai_phieu = "Bung keo"
-    
-                        setattr(
-                            p.khach_hang,
-                            "no_show_flag",
-                            True
-                        )
-    
+
+                        if hasattr(p.khach_hang, "cap_nhat_no_show"):
+                            p.khach_hang.cap_nhat_no_show()
+                        else:
+                            setattr(p.khach_hang, "no_show_flag", True)
+
                         danh_sach_no_show.append(p)
-    
+
                     elif phut_tre >= 15:
                         danh_sach_canh_bao.append({
                             "phieu": p,
                             "phut_tre": int(phut_tre)
                         })
-    
+
                 except ValueError:
                     continue
-    
+
         if danh_sach_no_show:
             self.luu_tat_ca_du_lieu()
-    
+
         return {
             "canh_bao": danh_sach_canh_bao,
             "no_show": danh_sach_no_show
@@ -600,7 +623,6 @@ class QuanLyDatBan:
             "doanh_thu_thuc_thu": doanh_thu_thuc_thu,
             "tien_coc_dang_giu": tien_coc_dang_giu,
             "tien_coc_phat_no_show": tien_coc_phat_no_show,
-            # Giữ lại 2 key cũ để không làm lỗi giao_dien_console.py nếu có gọi
             "tong_tien_coc": tien_coc_dang_giu,
             "tong_gia_tri_phieu": doanh_thu_thuc_thu
         }
@@ -624,14 +646,12 @@ class QuanLyDatBan:
             if tt in ("Da huy", "Bung keo", "Huy/No-show"):
                 continue
 
-            # 1. Phân loại nguồn khách
             nk = getattr(p, "nguon_khach", "Dat truoc")
             if nk == "Walk-in":
                 nguon_khach["Walk-in"] += 1
             else:
                 nguon_khach["Dat truoc"] += 1
 
-            # 2. Thống kê khung giờ cao điểm
             try:
                 gio = int(str(p.gio_dat).strip().split(":")[0])
                 if 8 <= gio < 11:
@@ -645,7 +665,6 @@ class QuanLyDatBan:
             except (ValueError, IndexError):
                 pass
 
-            # 3. Chỉ tính hóa đơn, top món & doanh thu bàn trên các phiếu đã thanh toán
             if getattr(p, "da_thanh_toan", False) or tt in ("Da thanh toan", "Hoan tat"):
                 tien_mon = p.tinh_tong_tien_mon()
                 tong_bill = p.tinh_tong_tien_phieu()
@@ -670,14 +689,12 @@ class QuanLyDatBan:
                     "pttt": pttt
                 })
 
-                # Cộng dồn doanh thu theo từng bàn
                 ma_b = p.ban.ma_ban
                 if ma_b not in thong_ke_ban:
                     thong_ke_ban[ma_b] = {"ma_ban": ma_b, "loai": loai_ban, "so_luot": 0, "doanh_thu": 0.0}
                 thong_ke_ban[ma_b]["so_luot"] += 1
                 thong_ke_ban[ma_b]["doanh_thu"] += tong_bill
 
-                # Cộng dồn Top món ăn bán chạy
                 for mon in getattr(p, "ds_mon_dat", []):
                     ten_m = mon.get("ten_mon", "Món khác")
                     sl = int(mon.get("so_luong", 1))
