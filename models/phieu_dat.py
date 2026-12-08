@@ -1,4 +1,3 @@
-
 import re
 from datetime import datetime
 
@@ -35,7 +34,10 @@ class PhieuDatBan:
         so_khach=2,
         ma_qr_coc=None,
         nguon_khach="Dat truoc",
-        phuong_thuc_tt=""
+        phuong_thuc_tt="",
+        han_thanh_toan=None,
+        da_thanh_toan=False,
+        ds_ban_gop=None
     ):
         if not isinstance(ma_phieu, str) or not ma_phieu.strip():
             raise ValueError("Mã phiếu không được để trống!")
@@ -74,6 +76,9 @@ class PhieuDatBan:
         self.ma_qr_coc = ma_qr_coc
         self.nguon_khach = nguon_khach
         self.phuong_thuc_tt = phuong_thuc_tt
+        self.han_thanh_toan = han_thanh_toan
+        self.da_thanh_toan = bool(da_thanh_toan)
+        self.ds_ban_gop = list(ds_ban_gop or [])
 
         self._kiem_tra_dinh_dang_ngay_gio()
 
@@ -85,7 +90,6 @@ class PhieuDatBan:
         if self.tien_coc < 0:
             raise ValueError("Tiền cọc không được âm!")
 
-    # Đồng bộ hai tên trạng thái
     @property
     def trang_thai(self):
         return self.trang_thai_phieu
@@ -184,12 +188,11 @@ class PhieuDatBan:
         except (ValueError, TypeError):
             return False
 
-        def cap_nhat_trang_thai(self, trang_thai):
+    def cap_nhat_trang_thai(self, trang_thai):
         if trang_thai not in self.CAC_TRANG_THAI:
             raise ValueError("Trạng thái phiếu không hợp lệ!")
 
         self.trang_thai_phieu = trang_thai
-        self.trang_thai = trang_thai
 
     def them_mon_dat(self, mon):
         if not isinstance(mon, dict):
@@ -218,7 +221,10 @@ class PhieuDatBan:
             "so_khach": self.so_khach,
             "ma_qr_coc": self.ma_qr_coc,
             "nguon_khach": self.nguon_khach,
-            "phuong_thuc_tt": self.phuong_thuc_tt
+            "phuong_thuc_tt": self.phuong_thuc_tt,
+            "han_thanh_toan": self.han_thanh_toan,
+            "da_thanh_toan": self.da_thanh_toan,
+            "ds_ban_gop": self.ds_ban_gop
         }
 
     def __str__(self):
