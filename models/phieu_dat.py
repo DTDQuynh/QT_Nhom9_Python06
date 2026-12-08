@@ -1,135 +1,236 @@
 
-class NguoiDung:
-    VAI_TRO_HOP_LE = ["QuanLy", "LeTan", "ThuNgan", "PhucVu"]
+import re
+from datetime import datetime
 
-    QUYEN_HAN = {
-        "QuanLy": "all",
-        "ThuNgan": {
-            "thanh_toan", "in_tam_tinh",
-            "xem_ds_phieu", "xem_ds_ban"
-        },
-        "PhucVu": {
-            "chuyen_dang_don", "cap_nhat_mon", "xem_ds_ban"
-        },
-        "LeTan": {
-            "dat_ban", "check_in", "doi_ban",
-            "chuyen_hang_cho", "xem_ds_ban", "xem_ds_phieu"
-        }
-    }
+from models.ban import BanThuong, BanVIP
+from models.khach_hang import KhachHang
+
+
+class PhieuDatBan:
+    CAC_TRANG_THAI = (
+        "Cho coc",
+        "Da dat",
+        "Da xac nhan",
+        "Dang phuc vu",
+        "Da thanh toan",
+        "Hoan tat",
+        "Da huy",
+        "Bung keo",
+        "Huy/No-show"
+    )
+
+    GIO_MO_CUA = "08:00"
+    GIO_DONG_CUA = "22:00"
 
     def __init__(
         self,
-        ten_dang_nhap,
-        mat_khau,
-        vai_tro="LeTan",
-        ho_ten=None,
-        trang_thai=True
+        ma_phieu,
+        khach_hang,
+        ban,
+        ngay_dat,
+        gio_dat,
+        ds_mon_dat=None,
+        tien_coc=None,
+        trang_thai_phieu="Da dat",
+        so_khach=2,
+        ma_qr_coc=None,
+        nguon_khach="Dat truoc",
+        phuong_thuc_tt=""
     ):
-        self.ten_dang_nhap = ten_dang_nhap
-        self.mat_khau = mat_khau
-        self.vai_tro = vai_tro
-        self.ho_ten = ho_ten
-        self.trang_thai = bool(trang_thai)
+        if not isinstance(ma_phieu, str) or not ma_phieu.strip():
+            raise ValueError("Mã phiếu không được để trống!")
 
-    @property
-    def ten_dang_nhap(self):
-        return self.__ten_dang_nhap
+        if not isinstance(khach_hang, KhachHang):
+            raise TypeError("Khách hàng phải là đối tượng KhachHang!")
 
-    @ten_dang_nhap.setter
-    def ten_dang_nhap(self, ten_dang_nhap):
-        if not isinstance(ten_dang_nhap, str) or not ten_dang_nhap.strip():
-            raise ValueError("Tên đăng nhập không được để trống!")
+        if not isinstance(ban, (BanThuong, BanVIP)):
+            raise TypeError("Bàn phải là BanThuong hoặc BanVIP!")
 
-        self.__ten_dang_nhap = ten_dang_nhap.strip()
+        if not isinstance(ds_mon_dat or [], list):
+            raise TypeError("Danh sách món đặt phải là list!")
 
-    @property
-    def mat_khau(self):
-        return self.__mat_khau
+        if trang_thai_phieu not in self.CAC_TRANG_THAI:
+            raise ValueError("Trạng thái phiếu không hợp lệ!")
 
-    @mat_khau.setter
-    def mat_khau(self, mat_khau):
-        if not isinstance(mat_khau, str) or len(mat_khau.strip()) < 6:
-            raise ValueError("Mật khẩu phải có ít nhất 6 ký tự!")
-
-        self.__mat_khau = mat_khau.strip()
-
-    @property
-    def vai_tro(self):
-        return self.__vai_tro
-
-    @vai_tro.setter
-    def vai_tro(self, vai_tro):
         if (
-            not isinstance(vai_tro, str)
-            or vai_tro.strip() not in self.VAI_TRO_HOP_LE
+            not isinstance(so_khach, int)
+            or isinstance(so_khach, bool)
+            or so_khach <= 0
         ):
-            raise ValueError(
-                "Vai trò không hợp lệ! Chỉ chấp nhận: "
-                "QuanLy, LeTan, ThuNgan, PhucVu"
+            raise ValueError("Số khách phải là số nguyên dương!")
+
+        if so_khach > ban.so_ghe:
+            raise ValueError("Số khách vượt quá sức chứa của bàn!")
+
+        self.ma_phieu = ma_phieu.strip()
+        self.khach_hang = khach_hang
+        self.ban = ban
+        self.ngay_dat = ngay_dat
+        self.gio_dat = gio_dat
+        self.ds_mon_dat = ds_mon_dat or []
+
+        self.trang_thai_phieu = trang_thai_phieu
+        self.so_khach = so_khach
+        self.ma_qr_coc = ma_qr_coc
+        self.nguon_khach = nguon_khach
+        self.phuong_thuc_tt = phuong_thuc_tt
+
+        self._kiem_tra_dinh_dang_ngay_gio()
+
+        if tien_coc is None:
+            self.tien_coc = self.tinh_tien_coc_yeu_cau()
+        else:
+            self.tien_coc = float(tien_coc)
+
+        if self.tien_coc < 0:
+            raise ValueError("Tiền cọc không được âm!")
+
+    # Đồng bộ hai tên trạng thái
+    @property
+    def trang_thai(self):
+        return self.trang_thai_phieu
+
+    @trang_thai.setter
+    def trang_thai(self, gia_tri):
+        if gia_tri not in self.CAC_TRANG_THAI:
+            raise ValueError("Trạng thái phiếu không hợp lệ!")
+
+        self.trang_thai_phieu = gia_tri
+
+    def _kiem_tra_dinh_dang_ngay_gio(self):
+        try:
+            datetime.strptime(self.ngay_dat, "%d/%m/%Y")
+        except (ValueError, TypeError):
+            raise ValueError("Ngày đặt phải có định dạng DD/MM/YYYY!")
+
+        if not re.fullmatch(r"\d{2}:\d{2}", str(self.gio_dat)):
+            raise ValueError("Giờ đặt phải có định dạng HH:MM!")
+
+        try:
+            datetime.strptime(self.gio_dat, "%H:%M")
+        except (ValueError, TypeError):
+            raise ValueError("Giờ đặt không hợp lệ!")
+
+    def tinh_tong_tien_mon(self):
+        tong = 0
+
+        for mon in self.ds_mon_dat:
+            if isinstance(mon, dict):
+                if "thanh_tien" in mon:
+                    tong += float(mon["thanh_tien"])
+                else:
+                    don_gia = float(
+                        mon.get("don_gia", mon.get("gia", 0))
+                    )
+                    so_luong = int(mon.get("so_luong", 1))
+                    tong += don_gia * so_luong
+
+            elif hasattr(mon, "tinh_thanh_tien"):
+                tong += float(mon.tinh_thanh_tien())
+
+            elif hasattr(mon, "thanh_tien"):
+                tong += float(mon.thanh_tien)
+
+            else:
+                don_gia = float(
+                    getattr(mon, "don_gia", getattr(mon, "gia", 0))
+                )
+                so_luong = int(getattr(mon, "so_luong", 1))
+                tong += don_gia * so_luong
+
+        return tong
+
+    def tinh_tong_tien_phieu(self):
+        tien_ban = float(self.ban.don_gia_ban)
+
+        if isinstance(self.ban, BanVIP):
+            tien_ban += float(self.ban.phu_phi)
+
+        return tien_ban + self.tinh_tong_tien_mon()
+
+    def tinh_tien_coc_yeu_cau(self):
+        return float(self.ban.tinh_tien_coc())
+
+    def tinh_thanh_toan_du_kien(self):
+        return max(
+            0,
+            self.tinh_tong_tien_phieu() - self.tien_coc
+        )
+
+    def la_phieu_hop_le(self):
+        try:
+            thoi_diem_dat = datetime.strptime(
+                f"{self.ngay_dat} {self.gio_dat}",
+                "%d/%m/%Y %H:%M"
             )
 
-        self.__vai_tro = vai_tro.strip()
+            if thoi_diem_dat <= datetime.now():
+                return False
 
-    @property
-    def ho_ten(self):
-        return self.__ho_ten
+            gio_mo = datetime.strptime(
+                self.GIO_MO_CUA, "%H:%M"
+            ).time()
 
-    @ho_ten.setter
-    def ho_ten(self, ho_ten):
-        if not isinstance(ho_ten, str) or not ho_ten.strip():
-            self.__ho_ten = self.ten_dang_nhap
-        else:
-            self.__ho_ten = ho_ten.strip()
+            gio_dong = datetime.strptime(
+                self.GIO_DONG_CUA, "%H:%M"
+            ).time()
 
-    def co_quyen_thao_tac(self, hanh_dong):
-        if not getattr(self, "trang_thai", True):
+            gio_dat = datetime.strptime(
+                self.gio_dat, "%H:%M"
+            ).time()
+
+            return gio_mo <= gio_dat <= gio_dong
+
+        except (ValueError, TypeError):
             return False
 
-        hanh_dong_clean = str(hanh_dong).strip().lower()
+    def cap_nhat_trang_thai(self, trang_thai_moi):
+        if trang_thai_moi not in self.CAC_TRANG_THAI:
+            raise ValueError("Trạng thái phiếu không hợp lệ!")
 
-        if self.vai_tro == "QuanLy":
-            return True
+        trang_thai_cu = self.trang_thai_phieu
+        self.trang_thai = trang_thai_moi
 
-        quyen = self.QUYEN_HAN.get(self.vai_tro)
+        if (
+            trang_thai_moi == "Huy/No-show"
+            and trang_thai_cu != "Huy/No-show"
+        ):
+            self.khach_hang.cap_nhat_no_show()
 
-        if quyen == "all":
-            return True
+    def them_mon_dat(self, mon):
+        if not isinstance(mon, dict):
+            raise TypeError("Món đặt phải có dạng Dictionary!")
 
-        if isinstance(quyen, set):
-            quyen_clean = {
-                str(q).strip().lower() for q in quyen
-            }
-            return hanh_dong_clean in quyen_clean
+        self.ds_mon_dat.append(mon)
 
-        return False
-
-    def is_quan_ly(self):
-        return self.vai_tro == "QuanLy"
+    def hoan_tat_phieu(self):
+        if self.trang_thai != "Hoan tat":
+            self.trang_thai = "Hoan tat"
+            self.khach_hang.tich_luy_doanh_thu(
+                self.tinh_tong_tien_phieu()
+            )
 
     def to_dict(self):
         return {
-            "ten_dang_nhap": self.ten_dang_nhap,
-            "ho_ten": self.ho_ten,
-            "mat_khau": self.mat_khau,
-            "vai_tro": self.vai_tro,
-            "trang_thai": self.trang_thai
+            "ma_phieu": self.ma_phieu,
+            "khach_hang": self.khach_hang.to_dict(),
+            "ban": self.ban.to_dict(),
+            "ngay_dat": self.ngay_dat,
+            "gio_dat": self.gio_dat,
+            "ds_mon_dat": self.ds_mon_dat,
+            "tien_coc": self.tien_coc,
+            "trang_thai_phieu": self.trang_thai,
+            "trang_thai": self.trang_thai,
+            "so_khach": self.so_khach,
+            "ma_qr_coc": self.ma_qr_coc,
+            "nguon_khach": self.nguon_khach,
+            "phuong_thuc_tt": self.phuong_thuc_tt
         }
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            ten_dang_nhap=data.get("ten_dang_nhap", ""),
-            mat_khau=data.get("mat_khau", ""),
-            vai_tro=data.get("vai_tro", "LeTan"),
-            ho_ten=data.get("ho_ten"),
-            trang_thai=data.get("trang_thai", True)
-        )
-
     def __str__(self):
-        trang_thai_str = (
-            "Hoạt động" if self.trang_thai else "Bị khóa"
-        )
         return (
-            f"{self.ho_ten} ({self.ten_dang_nhap}) - "
-            f"{self.vai_tro} - {trang_thai_str}"
+            f"Phiếu {self.ma_phieu} | "
+            f"Khách: {self.khach_hang.ten_kh} | "
+            f"Bàn: {self.ban.ma_ban} | "
+            f"Ngày: {self.ngay_dat} {self.gio_dat}"
         )
