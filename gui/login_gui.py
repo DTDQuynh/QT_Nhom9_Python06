@@ -111,15 +111,20 @@ class LoginFrame(tk.Frame):
             self.hien_mat_khau = True
 
     def xu_ly_dang_nhap(self):
-        ten_dn = self.entry_user.get().strip()
-        mat_khau = self.entry_pass.get().strip()
+                nguoi_dung = self.quan_ly.dang_nhap(ten_dn, mat_khau)
 
-        if not ten_dn or not mat_khau:
-            messagebox.showwarning("Thiếu thông tin", "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!")
+        if nguoi_dung is None:
+            messagebox.showerror(
+                "Đăng nhập thất bại",
+                "Tên đăng nhập hoặc mật khẩu không đúng!"
+            )
             return
 
-        nguoi_dung = self.quan_ly.dang_nhap(ten_dn, mat_khau)
-        if nguoi_dung is not None:
-            self.on_login_success(nguoi_dung)
-        else:
-            messagebox.showerror("Đăng nhập thất bại", "Tên đăng nhập hoặc mật khẩu không đúng!")
+        if not getattr(nguoi_dung, "trang_thai", True):
+            messagebox.showerror(
+                "Tài khoản bị khóa",
+                "Tài khoản này hiện không được phép đăng nhập!"
+            )
+            return
+
+        self.on_login_success(nguoi_dung)
