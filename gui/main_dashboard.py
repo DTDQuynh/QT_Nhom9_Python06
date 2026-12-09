@@ -173,7 +173,8 @@ class MainDashboard(tk.Frame):
             quan_ly=self.quan_ly,
             nguoi_dung=self.nguoi_dung,
             on_dat_ban=self.mo_dat_ban_tu_so_do,
-            on_checkin=self.mo_checkin_tu_so_do
+            on_checkin=self.mo_checkin_tu_so_do,
+            on_xem_phieu_ban=self.mo_danh_sach_phieu_theo_ban
         )
 
         self.man_hinh_so_do.pack(
@@ -646,3 +647,13 @@ class MainDashboard(tk.Frame):
             "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?"
         ):
             self.on_logout()
+    
+    def mo_danh_sach_phieu_theo_ban(self, ban):
+        self.hien_thi_dat_ban()
+
+        if not hasattr(self, "man_hinh_dat_ban"):
+            return
+
+        self.man_hinh_dat_ban.mo_danh_sach_phieu_theo_ban(
+            ban.ma_ban
+        )
