@@ -168,21 +168,6 @@ def nhap_dat_ban_moi(ql):
                         break
                     print("   [Lỗi]: Số lượng phải là số nguyên lớn hơn 0! Nhập lại.")
 
-    # 7. Nhập tiền cọc
-    while True:
-        tien_coc_input = input("9. Nhập Tiền cọc (nhấn Enter để tự tính theo quy định bàn): ").strip()
-        if not tien_coc_input:
-            tien_coc = 0.0
-            break
-        try:
-            tien_coc = float(tien_coc_input)
-            if tien_coc < 0:
-                print("   [Lỗi]: Tiền cọc không được âm! Nhập lại.")
-                continue
-            break
-        except ValueError:
-            print("   [Lỗi]: Tiền cọc phải là một con số hợp lệ! Nhập lại.")
-
     try:
         phieu_moi = ql.dat_ban_moi(
             ma_phieu=ma_phieu,
@@ -193,7 +178,6 @@ def nhap_dat_ban_moi(ql):
             ngay_dat=ngay_dat,
             gio_dat=gio_dat,
             ds_mon_dat=ds_mon_dat,
-            tien_coc=tien_coc,
         )
         print("\n-> ĐẶT BÀN THÀNH CÔNG!")
         in_chi_tiet_phieu(phieu_moi)
