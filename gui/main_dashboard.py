@@ -21,6 +21,7 @@ class MainDashboard(tk.Frame):
 
         self.pack(fill=tk.BOTH, expand=True)
         self.tao_bo_cuc()
+        self._xu_ly_tu_dong_id = self.after(1000, self._chay_xu_ly_tu_dong)
 
     def tao_bo_cuc(self):
         header = tk.Frame(
@@ -174,6 +175,7 @@ class MainDashboard(tk.Frame):
             nguoi_dung=self.nguoi_dung,
             on_dat_ban=self.mo_dat_ban_tu_so_do,
             on_checkin=self.mo_checkin_tu_so_do,
+            on_thanh_toan=self.mo_thanh_toan_tu_so_do,
             on_xem_phieu_ban=self.mo_danh_sach_phieu_theo_ban
         )
 
@@ -181,6 +183,29 @@ class MainDashboard(tk.Frame):
             fill=tk.BOTH,
             expand=True
         )
+
+    def mo_thanh_toan_tu_so_do(self, ban):
+        self.hien_thi_dat_ban()
+
+        if not hasattr(self, "man_hinh_dat_ban"):
+            return
+
+        self.man_hinh_dat_ban.mo_thanh_toan_theo_ban(
+            ban.ma_ban
+        )
+
+    def _chay_xu_ly_tu_dong(self):
+        """Tự hủy phiếu quá hạn cọc / no-show ở mọi màn hình, không chỉ màn đặt bàn."""
+        try:
+            if not self.winfo_exists():
+                return
+            if self.quan_ly.xu_ly_tu_dong_het_han():
+                so_do = getattr(self, "man_hinh_so_do", None)
+                if so_do is not None and so_do.winfo_exists():
+                    so_do.hien_thi_ban()
+        except Exception:
+            pass
+        self._xu_ly_tu_dong_id = self.after(30000, self._chay_xu_ly_tu_dong)
 
     def mo_dat_ban_tu_so_do(self, ban):
         self.hien_thi_dat_ban()
