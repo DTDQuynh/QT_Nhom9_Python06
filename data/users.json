@@ -3,12 +3,14 @@
         "ten_dang_nhap": "quanly01",
         "ho_ten": "quanly01",
         "mat_khau": "quanly",
-        "vai_tro": "QuanLy"
+        "vai_tro": "QuanLy",
+        "trang_thai": true
     },
     {
         "ten_dang_nhap": "letan01",
         "ho_ten": "letan01",
         "mat_khau": "letan123",
-        "vai_tro": "LeTan"
+        "vai_tro": "LeTan",
+        "trang_thai": true
     }
 ]
