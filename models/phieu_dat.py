@@ -144,11 +144,16 @@ class PhieuDatBan:
 
         return tong
 
-    def tinh_tong_tien_phieu(self):
+    def tinh_tong_tien_phieu(self, ds_ban_phu=None):
         tien_ban = float(self.ban.don_gia_ban)
 
         if isinstance(self.ban, BanVIP):
             tien_ban += float(self.ban.phu_phi)
+
+        for ban_phu in ds_ban_phu or []:
+            tien_ban += float(ban_phu.don_gia_ban)
+            if isinstance(ban_phu, BanVIP):
+                tien_ban += float(ban_phu.phu_phi)
 
         return tien_ban + self.tinh_tong_tien_mon()
 
