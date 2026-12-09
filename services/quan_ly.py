@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import hashlib
 from models.ban import BanThuong, BanVIP
 from models.khach_hang import KhachHang
 from models.phieu_dat import PhieuDatBan
@@ -18,6 +19,17 @@ DANH_SACH_NGAY_LE = {
 }
 TY_LE_COC_MAC_DINH = 0.20
 THOI_GIAN_KHOA_TAM_PHUT = 20
+THOI_LUONG_LUOT_PHUT = 90
+THOI_GIAN_DEM_PHUT = 15
+CHECKIN_SOM_TOI_DA_PHUT = 30
+TRE_CANH_BAO_PHUT = 15
+TRE_NO_SHOW_PHUT = 30
+TIEN_TO_MAT_KHAU = "sha256$"
+
+
+def bam_mat_khau(mat_khau):
+    ma_bam = hashlib.sha256(mat_khau.encode("utf-8")).hexdigest()
+    return TIEN_TO_MAT_KHAU + ma_bam
 
 
 class QuanLyDatBan:
@@ -41,6 +53,7 @@ class QuanLyDatBan:
             kh_goc = self.tim_khach_theo_sdt(p.khach_hang.sdt)
             if kh_goc:
                 p.khach_hang = kh_goc
+        self.dong_bo_tat_ca_ban()
 
     def luu_tat_ca_du_lieu(self):
         save_ban_json(self.ds_ban)
@@ -51,7 +64,17 @@ class QuanLyDatBan:
     # 2. XỬ LÝ ĐĂNG NHẬP & TÀI KHOẢN
     def dang_nhap(self, ten_dang_nhap, mat_khau):
         for u in self.ds_users:
-            if u.ten_dang_nhap == ten_dang_nhap and u.mat_khau == mat_khau:
+            if u.ten_dang_nhap != ten_dang_nhap:
+                continue
+            if u.mat_khau == bam_mat_khau(mat_khau):
+                return u
+            # Tài khoản cũ lưu mật khẩu thô: đối chiếu rồi nâng cấp sang dạng băm
+            if (
+                not u.mat_khau.startswith(TIEN_TO_MAT_KHAU)
+                and u.mat_khau == mat_khau
+            ):
+                u.mat_khau = bam_mat_khau(mat_khau)
+                self.luu_tat_ca_du_lieu()
                 return u
         return None
 
@@ -61,6 +84,7 @@ class QuanLyDatBan:
                 raise ValueError(f"Tên đăng nhập '{ten_dang_nhap}' đã tồn tại!")
 
         nguoi_dung_moi = NguoiDung(ten_dang_nhap, mat_khau, vai_tro)
+        nguoi_dung_moi.mat_khau = bam_mat_khau(nguoi_dung_moi.mat_khau)
         self.ds_users.append(nguoi_dung_moi)
         self.luu_tat_ca_du_lieu()
         return nguoi_dung_moi
@@ -68,9 +92,15 @@ class QuanLyDatBan:
     def doi_mat_khau(self, ten_dang_nhap, mat_khau_cu, mat_khau_moi):
         for u in self.ds_users:
             if u.ten_dang_nhap == ten_dang_nhap:
-                if u.mat_khau != mat_khau_cu:
+                dung_mat_khau_cu = u.mat_khau == bam_mat_khau(mat_khau_cu) or (
+                    not u.mat_khau.startswith(TIEN_TO_MAT_KHAU)
+                    and u.mat_khau == mat_khau_cu
+                )
+                if not dung_mat_khau_cu:
                     raise ValueError("Mật khẩu hiện tại không chính xác!")
-                u.mat_khau = mat_khau_moi
+                if len(str(mat_khau_moi).strip()) < 6:
+                    raise ValueError("Mật khẩu mới phải có ít nhất 6 ký tự!")
+                u.mat_khau = bam_mat_khau(str(mat_khau_moi).strip())
                 self.luu_tat_ca_du_lieu()
                 return True
         raise ValueError("Không tìm thấy tài khoản người dùng!")
@@ -110,12 +140,99 @@ class QuanLyDatBan:
                 return p
         return None
 
-    def _cap_nhat_trang_thai_cum_ban(self, phieu, trang_thai_moi):
-        phieu.ban.trang_thai = trang_thai_moi
-        for ma_ban_phu in getattr(phieu, "ds_ban_gop", []):
-            ban_phu = self.tim_ban_theo_ma(ma_ban_phu)
-            if ban_phu:
-                ban_phu.trang_thai = trang_thai_moi
+    TRANG_THAI_PHIEU_HOAT_DONG = ("Cho coc", "Da dat", "Da xac nhan", "Dang phuc vu")
+
+    def _ma_ban_cua_phieu(self, phieu):
+        ds_ma = {str(phieu.ban.ma_ban).strip().lower()}
+        for mb in getattr(phieu, "ds_ban_gop", []) or []:
+            ds_ma.add(str(mb).strip().lower())
+        return ds_ma
+
+    def _phieu_hoat_dong_cua_ban(self, ma_ban):
+        """Các phiếu còn hiệu lực (chưa hủy/thanh toán) của một bàn, sắp theo thời gian."""
+        ma_chuan = str(ma_ban).strip().lower()
+        ket_qua = []
+        for p in self.ds_phieu:
+            if getattr(p, "da_thanh_toan", False):
+                continue
+            tt = getattr(p, "trang_thai_phieu", getattr(p, "trang_thai", ""))
+            if tt not in self.TRANG_THAI_PHIEU_HOAT_DONG:
+                continue
+            if ma_chuan in self._ma_ban_cua_phieu(p):
+                ket_qua.append(p)
+
+        def moc_thoi_gian(p):
+            try:
+                return datetime.strptime(f"{p.ngay_dat} {p.gio_dat}", "%d/%m/%Y %H:%M")
+            except ValueError:
+                return datetime.max
+
+        ket_qua.sort(key=moc_thoi_gian)
+        return ket_qua
+
+    def dong_bo_trang_thai_ban(self, ban):
+        """Suy trạng thái bàn từ toàn bộ phiếu của bàn đó (một bàn có thể có nhiều phiếu)."""
+        if ban is None or ban.trang_thai == "Bao tri":
+            return
+        ds_phieu = self._phieu_hoat_dong_cua_ban(ban.ma_ban)
+
+        if any(
+            getattr(p, "trang_thai_phieu", "") == "Dang phuc vu" for p in ds_phieu
+        ):
+            ban.trang_thai = "Dang phuc vu"
+        elif ban.trang_thai in ("Dang don", "Cho thanh toan"):
+            return
+        elif ds_phieu:
+            sap_toi = getattr(ds_phieu[0], "trang_thai_phieu", "")
+            ban.trang_thai = "Cho coc" if sap_toi == "Cho coc" else "Da dat"
+        else:
+            ban.trang_thai = "Trong"
+
+    def dong_bo_tat_ca_ban(self):
+        for ban in self.ds_ban:
+            self.dong_bo_trang_thai_ban(ban)
+
+    def tong_tien_phieu(self, phieu):
+        """Tổng hóa đơn của phiếu, tính cả giá các bàn được gộp thêm."""
+        ds_ban_phu = [
+            b for b in (
+                self.tim_ban_theo_ma(ma)
+                for ma in getattr(phieu, "ds_ban_gop", []) or []
+            )
+            if b is not None and b is not phieu.ban
+        ]
+        return float(phieu.tinh_tong_tien_phieu(ds_ban_phu))
+
+    def ban_dang_ranh_luc(self, ma_ban, moc=None):
+        """Bàn có thể dùng ngay tại thời điểm moc (không phục vụ/dọn/bảo trì, không trùng lịch)."""
+        ban = self.tim_ban_theo_ma(ma_ban)
+        if ban is None or ban.trang_thai in (
+            "Bao tri", "Dang phuc vu", "Dang don", "Cho thanh toan"
+        ):
+            return False
+        moc = moc or datetime.now()
+        return not self.kiem_tra_trung_lich(
+            ban.ma_ban, moc.strftime("%d/%m/%Y"), moc.strftime("%H:%M")
+        )
+
+    def kiem_tra_gio_dat_hop_le(self, ngay_dat, gio_dat):
+        try:
+            moc = datetime.strptime(f"{str(ngay_dat).strip()} {str(gio_dat).strip()}", "%d/%m/%Y %H:%M")
+        except ValueError:
+            raise ValueError(f"Định dạng ngày/giờ không hợp lệ: '{ngay_dat} {gio_dat}'.")
+        if moc <= datetime.now():
+            raise ValueError("Thời điểm đặt bàn phải ở tương lai!")
+        gio_mo = datetime.strptime(PhieuDatBan.GIO_MO_CUA, "%H:%M").time()
+        gio_dong = datetime.strptime(PhieuDatBan.GIO_DONG_CUA, "%H:%M").time()
+        if not (gio_mo <= moc.time() <= gio_dong):
+            raise ValueError(
+                f"Giờ đặt phải trong giờ mở cửa ({PhieuDatBan.GIO_MO_CUA}–{PhieuDatBan.GIO_DONG_CUA})!"
+            )
+
+    def _cap_nhat_trang_thai_cum_ban(self, phieu):
+        self.dong_bo_trang_thai_ban(phieu.ban)
+        for ma_ban_phu in getattr(phieu, "ds_ban_gop", []) or []:
+            self.dong_bo_trang_thai_ban(self.tim_ban_theo_ma(ma_ban_phu))
 
     # 4. QUẢN LÝ KHÁCH HÀNG
     def tim_khach_theo_sdt(self, sdt):
@@ -135,7 +252,7 @@ class QuanLyDatBan:
         return kh_moi
 
     # 5. KIỂM TRA TRÙNG LỊCH (INTERVAL OVERLAP)
-    def kiem_tra_trung_lich(self, ma_ban, ngay_dat, gio_dat, ma_phieu_bo_qua=None, turn_time=90, buffer_time=15):
+    def kiem_tra_trung_lich(self, ma_ban, ngay_dat, gio_dat, ma_phieu_bo_qua=None, turn_time=THOI_LUONG_LUOT_PHUT, buffer_time=THOI_GIAN_DEM_PHUT):
         ma_ban_chuan = str(ma_ban).strip().lower()
         ngay_chuan = str(ngay_dat).strip()
         gio_chuan = str(gio_dat).strip()
@@ -219,8 +336,9 @@ class QuanLyDatBan:
         ban = self.tim_ban_theo_ma(ma_ban)
         if not ban:
             raise ValueError(f"Không tìm thấy bàn có mã '{ma_ban}'!")
-        if ban.trang_thai in ["Bao tri", "Dang phuc vu"]:
+        if ban.trang_thai == "Bao tri":
             raise ValueError(f"Bàn '{ma_ban}' hiện đang '{ban.trang_thai}', không thể đặt!")
+        self.kiem_tra_gio_dat_hop_le(ngay_dat, gio_dat)
         if self.kiem_tra_trung_lich(ma_ban, ngay_dat, gio_dat):
             raise ValueError(f"Bàn '{ma_ban}' đã có người đặt vào khung giờ {gio_dat} ngày {ngay_dat}!")
 
@@ -240,12 +358,10 @@ class QuanLyDatBan:
             tien_coc = thong_tin["tien_coc"]
             han_thanh_toan = thong_tin["han_thanh_toan"]
             trang_thai_phieu = "Cho coc"
-            ban.trang_thai = "Cho coc"
         else:
             tien_coc = 0.0
             han_thanh_toan = None
             trang_thai_phieu = "Da dat"
-            ban.trang_thai = "Da dat"
 
         phieu = PhieuDatBan(
             ma_phieu, khach, ban, ngay_dat, gio_dat,
@@ -256,6 +372,7 @@ class QuanLyDatBan:
             han_thanh_toan=han_thanh_toan
         )
         self.ds_phieu.append(phieu)
+        self._cap_nhat_trang_thai_cum_ban(phieu)
         self.luu_tat_ca_du_lieu()
         return phieu
 
@@ -265,12 +382,19 @@ class QuanLyDatBan:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
         if float(so_tien_nhan) <= 0:
             raise ValueError("Số tiền cọc nhận được phải lớn hơn 0!")
-
+        if getattr(phieu, "trang_thai_phieu", "") != "Cho coc":
+            raise ValueError(f"Phiếu '{ma_phieu}' không ở trạng thái chờ cọc!")
+        tien_coc_yeu_cau = float(getattr(phieu, "tien_coc", 0) or 0)
+        if float(so_tien_nhan) < tien_coc_yeu_cau:
+            raise ValueError(
+                f"Số tiền nhận ({float(so_tien_nhan):,.0f}đ) chưa đủ tiền cọc yêu cầu "
+                f"({tien_coc_yeu_cau:,.0f}đ)!"
+            )
         phieu.tien_coc = float(so_tien_nhan)
         setattr(phieu, 'trang_thai_phieu', 'Da dat')
         setattr(phieu, 'trang_thai', 'Da dat')
         setattr(phieu, 'han_thanh_toan', None)
-        self._cap_nhat_trang_thai_cum_ban(phieu, "Da dat")
+        self._cap_nhat_trang_thai_cum_ban(phieu)
 
         self.luu_tat_ca_du_lieu()
         return True
@@ -280,8 +404,54 @@ class QuanLyDatBan:
         if not ban:
             raise ValueError(f"Không tìm thấy bàn '{ma_ban}'!")
         ban.trang_thai = "Trong"
+        self.dong_bo_trang_thai_ban(ban)
         self.luu_tat_ca_du_lieu()
         return True
+
+    def gia_han_giu_cho_coc(self, ma_phieu, so_phut_them=15):
+        """Kéo dài hạn nộp cọc của phiếu chờ cọc (không đổi giờ hẹn)."""
+        phieu = self.tim_phieu_theo_ma(ma_phieu)
+        if not phieu:
+            raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
+        if getattr(phieu, "trang_thai_phieu", "") != "Cho coc":
+            raise ValueError("Chỉ gia hạn giữ chỗ cho phiếu đang chờ cọc!")
+        if int(so_phut_them) <= 0:
+            raise ValueError("Số phút gia hạn phải lớn hơn 0!")
+
+        han_cu = self._doc_han_thanh_toan(phieu.han_thanh_toan) or datetime.now()
+        han_moi = max(han_cu, datetime.now()) + timedelta(minutes=int(so_phut_them))
+        phieu.han_thanh_toan = han_moi.strftime("%Y-%m-%d %H:%M:%S")
+        self.luu_tat_ca_du_lieu()
+        return True
+
+    @staticmethod
+    def _doc_han_thanh_toan(han_str):
+        if not han_str:
+            return None
+        for dinh_dang in ("%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M"):
+            try:
+                return datetime.strptime(str(han_str).strip(), dinh_dang)
+            except ValueError:
+                continue
+        return None
+
+    def xu_ly_tu_dong_het_han(self):
+        """Tự hủy phiếu quá hạn nộp cọc và đánh dấu no-show phiếu trễ quá hạn. Trả về True nếu có thay đổi."""
+        bay_gio = datetime.now()
+        co_thay_doi = False
+
+        for p in list(self.ds_phieu):
+            if getattr(p, "trang_thai_phieu", "") != "Cho coc":
+                continue
+            han = self._doc_han_thanh_toan(getattr(p, "han_thanh_toan", None))
+            if han is not None and han <= bay_gio:
+                self.huy_phieu_dat(p.ma_phieu, la_no_show=False)
+                co_thay_doi = True
+
+        ket_qua = self.kiem_tra_tre_gio_va_no_show(
+            bay_gio.strftime("%d/%m/%Y"), bay_gio.strftime("%H:%M")
+        )
+        return co_thay_doi or bool(ket_qua["no_show"])
 
     def gia_han_gio_hen(self, ma_phieu, so_phut_them=15):
         phieu = self.tim_phieu_theo_ma(ma_phieu)
@@ -315,6 +485,9 @@ class QuanLyDatBan:
             raise ValueError("Không tìm thấy một trong hai phiếu đặt!")
         if p_chinh.ma_phieu == p_phu.ma_phieu:
             raise ValueError("Không thể gộp cùng một phiếu đặt bàn!")
+        for p in (p_chinh, p_phu):
+            if getattr(p, "trang_thai_phieu", "") != "Dang phuc vu":
+                raise ValueError(f"Phiếu '{p.ma_phieu}' phải đang phục vụ mới gộp được!")
 
         for mon_phu in getattr(p_phu, 'ds_mon_dat', []):
             da_co = next(
@@ -332,32 +505,54 @@ class QuanLyDatBan:
             p_chinh.so_khach += p_phu.so_khach
 
         ds_gop = getattr(p_chinh, "ds_ban_gop", [])
-        if p_phu.ban.ma_ban not in ds_gop:
-            ds_gop.append(p_phu.ban.ma_ban)
+        for ma in [p_phu.ban.ma_ban] + list(getattr(p_phu, "ds_ban_gop", []) or []):
+            if ma != p_chinh.ban.ma_ban and ma not in ds_gop:
+                ds_gop.append(ma)
         setattr(p_chinh, "ds_ban_gop", ds_gop)
 
-        trang_thai_chung = p_chinh.ban.trang_thai
-        if trang_thai_chung == "Trong":
-            trang_thai_chung = "Dang phuc vu"
-            p_chinh.ban.trang_thai = trang_thai_chung
-        p_phu.ban.trang_thai = trang_thai_chung
-
         self.ds_phieu.remove(p_phu)
+        self._cap_nhat_trang_thai_cum_ban(p_chinh)
         self.luu_tat_ca_du_lieu()
         return p_chinh
 
-    def tach_ban(self, ma_phieu_goc, ds_mon_tach, ma_ban_moi):
+    def gop_them_ban_trong(self, ma_phieu, ma_ban_them):
+        """Gộp thêm một bàn đang rảnh vào phiếu đang phục vụ."""
+        phieu = self.tim_phieu_theo_ma(ma_phieu)
+        ban = self.tim_ban_theo_ma(ma_ban_them)
+        if not phieu or not ban:
+            raise ValueError("Không tìm thấy phiếu hoặc bàn cần gộp!")
+        if getattr(phieu, "trang_thai_phieu", "") != "Dang phuc vu":
+            raise ValueError("Chỉ gộp thêm bàn cho phiếu đang phục vụ!")
+        if ban.ma_ban in self._ma_ban_cua_phieu(phieu) or ban is phieu.ban:
+            raise ValueError("Bàn đã thuộc phiếu này!")
+        if not self.ban_dang_ranh_luc(ban.ma_ban):
+            raise ValueError(f"Bàn '{ban.ma_ban}' không rảnh để gộp (đang dùng/đã có lịch)!")
+        phieu.ds_ban_gop = list(getattr(phieu, "ds_ban_gop", []) or []) + [ban.ma_ban]
+        self._cap_nhat_trang_thai_cum_ban(phieu)
+        self.luu_tat_ca_du_lieu()
+        return phieu
+
+    def tach_ban(self, ma_phieu_goc, ds_mon_tach, ma_ban_moi, so_khach_tach=None):
         p_goc = self.tim_phieu_theo_ma(ma_phieu_goc)
         ban_moi = self.tim_ban_theo_ma(ma_ban_moi)
         if not p_goc or not ban_moi:
             raise ValueError("Dữ liệu phiếu gốc hoặc bàn mới không hợp lệ!")
 
         ds_gop = getattr(p_goc, "ds_ban_gop", [])
-        if ban_moi.trang_thai != "Trong" and ban_moi.ma_ban not in ds_gop:
-            raise ValueError(f"Bàn '{ban_moi.ma_ban}' hiện đang '{ban_moi.trang_thai}', không thể tách sang!")
+        la_ban_gop = ban_moi.ma_ban in ds_gop
+        if not la_ban_gop and not self.ban_dang_ranh_luc(ban_moi.ma_ban):
+            raise ValueError(f"Bàn '{ban_moi.ma_ban}' hiện đang '{ban_moi.trang_thai}' hoặc có lịch, không thể tách sang!")
 
         if not ds_mon_tach:
             raise ValueError("Danh sách món cần tách không được để trống!")
+
+        if so_khach_tach is None:
+            so_khach_tach = 1
+        so_khach_tach = int(so_khach_tach)
+        if so_khach_tach < 1 or so_khach_tach >= p_goc.so_khach:
+            raise ValueError("Số khách tách phải từ 1 và nhỏ hơn số khách của phiếu gốc!")
+        if so_khach_tach > ban_moi.so_ghe:
+            raise ValueError(f"Bàn '{ban_moi.ma_ban}' chỉ có {ban_moi.so_ghe} chỗ!")
 
         ds_mon_moi_cho_phieu_tach = []
         for item_tach in ds_mon_tach:
@@ -391,18 +586,16 @@ class QuanLyDatBan:
             stt += 1
         ma_phieu_moi = f"{p_goc.ma_phieu}_T{stt}"
 
-        trang_thai_chung = p_goc.ban.trang_thai if p_goc.ban.trang_thai != "Trong" else "Dang phuc vu"
-        ban_moi.trang_thai = trang_thai_chung
-
-        p_moi = PhieuDatBan(ma_phieu_moi, p_goc.khach_hang, ban_moi, p_goc.ngay_dat, p_goc.gio_dat, ds_mon_moi_cho_phieu_tach, 0.0)
-        trang_thai_p_goc = getattr(p_goc, "trang_thai", trang_thai_chung)
-        setattr(p_moi, "trang_thai", trang_thai_p_goc)
-        setattr(p_moi, "trang_thai_phieu", trang_thai_p_goc)
+        p_moi = PhieuDatBan(ma_phieu_moi, p_goc.khach_hang, ban_moi, p_goc.ngay_dat, p_goc.gio_dat, ds_mon_moi_cho_phieu_tach, 0.0, so_khach=so_khach_tach)
+        p_moi.trang_thai_phieu = "Dang phuc vu"
+        p_goc.so_khach -= so_khach_tach
 
         if ban_moi.ma_ban in ds_gop:
             ds_gop.remove(ban_moi.ma_ban)
 
         self.ds_phieu.append(p_moi)
+        self._cap_nhat_trang_thai_cum_ban(p_moi)
+        self._cap_nhat_trang_thai_cum_ban(p_goc)
         self.luu_tat_ca_du_lieu()
         return p_goc, p_moi
 
@@ -412,17 +605,36 @@ class QuanLyDatBan:
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
 
-        if phieu.ban.trang_thai != "Da dat":
+        if getattr(phieu, "trang_thai_phieu", "") not in ("Da dat", "Da xac nhan"):
             raise ValueError(
-                f"Bàn '{phieu.ban.ma_ban}' hiện không ở trạng thái 'Da dat'!"
+                f"Phiếu '{phieu.ma_phieu}' hiện không ở trạng thái 'Da dat'!"
             )
+
+        try:
+            gio_hen = datetime.strptime(
+                f"{phieu.ngay_dat} {phieu.gio_dat}", "%d/%m/%Y %H:%M"
+            )
+            if gio_hen - datetime.now() > timedelta(minutes=CHECKIN_SOM_TOI_DA_PHUT):
+                raise ValueError(
+                    f"Chưa đến giờ hẹn ({phieu.gio_dat} {phieu.ngay_dat}); "
+                    f"chỉ check-in sớm tối đa {CHECKIN_SOM_TOI_DA_PHUT} phút!"
+                )
+        except ValueError as loi:
+            if "Chưa đến giờ" in str(loi):
+                raise
+
+        for ma_ban in self._ma_ban_cua_phieu(phieu):
+            for p_khac in self._phieu_hoat_dong_cua_ban(ma_ban):
+                if p_khac is not phieu and p_khac.trang_thai_phieu == "Dang phuc vu":
+                    raise ValueError(
+                        f"Bàn '{ma_ban}' đang phục vụ phiếu '{p_khac.ma_phieu}', "
+                        "chưa thể check-in phiếu này!"
+                    )
 
         phieu.trang_thai = "Dang phuc vu"
         phieu.trang_thai_phieu = "Dang phuc vu"
 
-        self._cap_nhat_trang_thai_cum_ban(
-            phieu, "Dang phuc vu"
-        )
+        self._cap_nhat_trang_thai_cum_ban(phieu)
 
         self.luu_tat_ca_du_lieu()
         return True
@@ -441,10 +653,10 @@ class QuanLyDatBan:
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
 
-        self._cap_nhat_trang_thai_cum_ban(phieu, "Trong")
         trang_thai_huy = "Bung keo" if la_no_show else "Da huy"
         phieu.trang_thai = trang_thai_huy
         setattr(phieu, "trang_thai_phieu", trang_thai_huy)
+        self._cap_nhat_trang_thai_cum_ban(phieu)
         if la_no_show:
             if hasattr(phieu.khach_hang, "cap_nhat_no_show"):
                 phieu.khach_hang.cap_nhat_no_show()
@@ -465,10 +677,13 @@ class QuanLyDatBan:
         if self.kiem_tra_trung_lich(ma_ban_moi, phieu.ngay_dat, phieu.gio_dat, ma_phieu_bo_qua=phieu.ma_phieu):
             raise ValueError(f"Bàn '{ma_ban_moi}' bị trùng lịch!")
 
-        tt_cu = phieu.ban.trang_thai
-        phieu.ban.trang_thai = "Trong"
+        if ban_moi.trang_thai == "Bao tri":
+            raise ValueError(f"Bàn '{ma_ban_moi}' đang bảo trì!")
+
+        ban_cu = phieu.ban
         phieu.ban = ban_moi
-        ban_moi.trang_thai = tt_cu
+        self.dong_bo_trang_thai_ban(ban_cu)
+        self.dong_bo_trang_thai_ban(ban_moi)
         self.luu_tat_ca_du_lieu()
         return True
 
@@ -477,15 +692,23 @@ class QuanLyDatBan:
         if not phieu:
             raise ValueError(f"Không tìm thấy phiếu '{ma_phieu}'!")
 
-        tong_bill = float(phieu.tinh_tong_tien_phieu())
+        if getattr(phieu, "trang_thai_phieu", "") != "Dang phuc vu":
+            raise ValueError("Chỉ thanh toán được phiếu đang phục vụ!")
+
+        tong_bill = self.tong_tien_phieu(phieu)
         coc = float(getattr(phieu, "tien_coc", 0.0) or 0.0)
-        so_tien_con_tra = phieu.tinh_thanh_toan_du_kien()
+        so_tien_con_tra = max(tong_bill - coc, 0.0)
 
         setattr(phieu, 'da_thanh_toan', True)
         setattr(phieu, 'phuong_thuc_tt', phuong_thuc_tt)
         phieu.trang_thai = "Da thanh toan"
         setattr(phieu, 'trang_thai_phieu', "Da thanh toan")
-        self._cap_nhat_trang_thai_cum_ban(phieu, "Trong")
+        # Bàn chuyển sang chờ dọn; nhân viên xác nhận dọn xong mới về Trống
+        for ma in self._ma_ban_cua_phieu(phieu):
+            ban = self.tim_ban_theo_ma(ma)
+            if ban is not None and ban.trang_thai != "Bao tri":
+                ban.trang_thai = "Dang don"
+                self.dong_bo_trang_thai_ban(ban)
 
         if hasattr(phieu.khach_hang, "tich_luy_doanh_thu"):
             phieu.khach_hang.tich_luy_doanh_thu(tong_bill)
@@ -505,12 +728,13 @@ class QuanLyDatBan:
         return so_tien_con_tra
 
     def kiem_tra_tre_gio_va_no_show(self, ngay_hien_tai_str, gio_hien_tai_str):
-        FMT = "%H:%M"
         danh_sach_canh_bao = []
         danh_sach_no_show = []
 
         try:
-            now_dt = datetime.strptime(gio_hien_tai_str, FMT)
+            now_dt = datetime.strptime(
+                f"{ngay_hien_tai_str} {gio_hien_tai_str}", "%d/%m/%Y %H:%M"
+            )
         except ValueError:
             return {"canh_bao": [], "no_show": []}
 
@@ -518,20 +742,22 @@ class QuanLyDatBan:
             if getattr(p, "da_thanh_toan", False):
                 continue
 
-            if p.ban.trang_thai != "Da dat":
+            if getattr(p, "trang_thai_phieu", "") != "Da dat":
                 continue
 
-            if p.ngay_dat == ngay_hien_tai_str:
+            if True:
                 try:
-                    booking_dt = datetime.strptime(p.gio_dat, FMT)
+                    booking_dt = datetime.strptime(
+                        f"{p.ngay_dat} {p.gio_dat}", "%d/%m/%Y %H:%M"
+                    )
                     phut_tre = (
                         now_dt - booking_dt
                     ).total_seconds() / 60.0
 
-                    if phut_tre >= 30:
-                        self._cap_nhat_trang_thai_cum_ban(p, "Trong")
+                    if phut_tre >= TRE_NO_SHOW_PHUT:
                         p.trang_thai = "Bung keo"
                         p.trang_thai_phieu = "Bung keo"
+                        self._cap_nhat_trang_thai_cum_ban(p)
 
                         if hasattr(p.khach_hang, "cap_nhat_no_show"):
                             p.khach_hang.cap_nhat_no_show()
@@ -540,7 +766,7 @@ class QuanLyDatBan:
 
                         danh_sach_no_show.append(p)
 
-                    elif phut_tre >= 15:
+                    elif phut_tre >= TRE_CANH_BAO_PHUT:
                         danh_sach_canh_bao.append({
                             "phieu": p,
                             "phut_tre": int(phut_tre)
@@ -603,7 +829,7 @@ class QuanLyDatBan:
             coc = float(getattr(p, "tien_coc", 0.0))
 
             if getattr(p, "da_thanh_toan", False) or tt in ("Da thanh toan", "Hoan tat"):
-                doanh_thu_thuc_thu += p.tinh_tong_tien_phieu()
+                doanh_thu_thuc_thu += self.tong_tien_phieu(p)
                 so_phieu_hoan_thanh += 1
             elif tt in ("Da dat", "Da xac nhan", "Dang phuc vu"):
                 tien_coc_dang_giu += coc
