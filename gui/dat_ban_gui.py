@@ -12,6 +12,9 @@ from services.validator import (
 from services.crawl_menu_service import lay_danh_sach_thuc_don
 
 
+from services.quan_ly import TRE_CANH_BAO_PHUT, TRE_NO_SHOW_PHUT
+
+
 class DatBanGUI(tk.Frame):
     """Giao diện quản lý đặt bàn hoàn chỉnh theo đặc tả."""
 
@@ -151,8 +154,13 @@ class DatBanGUI(tk.Frame):
         header_bar = tk.Frame(self, bg="#FFFFFF", bd=1, relief="solid", padx=14, pady=10)
         header_bar.pack(fill=tk.X, padx=12, pady=(10, 6))
 
+        hang1 = tk.Frame(header_bar, bg="#FFFFFF")
+        hang1.pack(fill=tk.X)
+        hang2 = tk.Frame(header_bar, bg="#FFFFFF")
+        hang2.pack(fill=tk.X, pady=(8, 0))
+
         tk.Label(
-            header_bar,
+            hang1,
             text="QUẢN LÝ ĐẶT BÀN",
             font=("Segoe UI", 16, "bold"),
             bg="#FFFFFF",
@@ -160,13 +168,13 @@ class DatBanGUI(tk.Frame):
         ).pack(side=tk.LEFT, padx=(0, 14))
 
         ttk.Button(
-            header_bar,
+            hang1,
             text="🔍 Tìm kiếm nhanh",
             command=self._mo_popup_tim_kiem_nhanh
         ).pack(side=tk.LEFT, padx=4)
 
-        filter_box = tk.Frame(header_bar, bg="#F1F5F9", padx=8, pady=4)
-        filter_box.pack(side=tk.LEFT, padx=8)
+        filter_box = tk.Frame(hang2, bg="#F1F5F9", padx=8, pady=4)
+        filter_box.pack(side=tk.LEFT, padx=(0, 8))
 
         tk.Label(
             filter_box, text="Ngày:", bg="#F1F5F9", font=("Segoe UI", 9, "bold")
@@ -198,7 +206,7 @@ class DatBanGUI(tk.Frame):
         ).pack(side=tk.LEFT, padx=4)
 
         self.lbl_bo_loc_hien_tai = tk.Label(
-            header_bar,
+            hang2,
             text="[Đang xem: Tất cả ngày]",
             bg="#FFFFFF",
             fg="#475569",
@@ -207,7 +215,7 @@ class DatBanGUI(tk.Frame):
         self.lbl_bo_loc_hien_tai.pack(side=tk.LEFT, padx=4)
 
         tk.Button(
-            header_bar,
+            hang1,
             text="+ Tạo phiếu đặt mới",
             font=("Segoe UI", 10, "bold"),
             bg="#2563EB",
@@ -449,13 +457,26 @@ class DatBanGUI(tk.Frame):
 
     def _highlight_phieu(self, ma_phieu):
         ma_str = str(ma_phieu)
-        if not self.tree.exists(ma_str):
+
+        def tim_iid():
+            for iid, p in self._phieu_theo_iid.items():
+                if str(getattr(p, "ma_phieu", "")) == ma_str:
+                    return iid
+            return None
+
+        iid = tim_iid()
+        if iid is None and self.filter_mode != "all":
+            # Phiếu bị bộ lọc ngày che mất: bỏ lọc để hiển thị được
+            self.filter_mode = "all"
+            self._nap_bang_phieu()
+            iid = tim_iid()
+        if iid is None or not self.tree.exists(iid):
             return
-        self.tree.selection_set(ma_str)
-        self.tree.focus(ma_str)
-        self.tree.see(ma_str)
+        self.tree.selection_set(iid)
+        self.tree.focus(iid)
+        self.tree.see(iid)
         self.highlighted_ma_phieu = ma_str
-        self.tree.item(ma_str, tags=("highlight",))
+        self.tree.item(iid, tags=("highlight",))
 
         if self._highlight_after_id:
             try:
@@ -464,8 +485,8 @@ class DatBanGUI(tk.Frame):
                 pass
 
         def clear_hl():
-            if self.tree.exists(ma_str):
-                self.tree.item(ma_str, tags=())
+            if self.tree.exists(iid):
+                self.tree.item(iid, tags=())
             self.highlighted_ma_phieu = None
 
         self._highlight_after_id = self.after(4000, clear_hl)
@@ -681,9 +702,8 @@ class DatBanGUI(tk.Frame):
             if int(getattr(b, "so_ghe", 0) or 0) < int(so_khach):
                 continue
             try:
-                # Kiểm tra không trùng lịch trong khoảng 2 giờ (120 phút)
                 trung = self.quan_ly.kiem_tra_trung_lich(
-                    b.ma_ban, ngay_str, gio_str, turn_time=120, buffer_time=0
+                    b.ma_ban, ngay_str, gio_str
                 )
             except Exception:
                 trung = False
@@ -1161,58 +1181,34 @@ class DatBanGUI(tk.Frame):
         if not hasattr(self, "countdown_frame") or not hasattr(self, "late_frame"):
             return
 
-        for w in self.countdown_frame.winfo_children():
-            w.destroy()
-        for w in self.late_frame.winfo_children():
-            w.destroy()
+        try:
+            if self.quan_ly.xu_ly_tu_dong_het_han():
+                self._nap_bang_phieu()
+        except Exception:
+            pass
 
         now_dt = datetime.now()
-        da_tu_dong_huy = False
-        co_cho_coc = False
 
+        # Mỗi mục: (khóa, nội dung, thông tin khách để gọi điện hoặc None)
+        muc_coc = []
         for p in list(getattr(self.quan_ly, "ds_phieu", [])):
             if self._phan_loai_tab(p) != "cho_coc":
                 continue
-            co_cho_coc = True
             han_dt = self._parse_han_thanh_toan(getattr(p, "han_thanh_toan", None))
             if han_dt is None:
                 han_dt = now_dt + timedelta(minutes=20)
                 setattr(p, "han_thanh_toan", han_dt.strftime("%Y-%m-%d %H:%M:%S"))
+            con_lai_sec = max(int((han_dt - now_dt).total_seconds()), 0)
+            muc_coc.append((
+                p.ma_phieu,
+                f"• {p.ma_phieu} (Bàn {p.ban.ma_ban}) — Còn "
+                f"{con_lai_sec // 60:02d}:{con_lai_sec % 60:02d}",
+                None
+            ))
 
-            con_lai_sec = int((han_dt - now_dt).total_seconds())
-            if con_lai_sec <= 0:
-                try:
-                    self.quan_ly.huy_phieu_dat(p.ma_phieu, la_no_show=False)
-                    da_tu_dong_huy = True
-                except Exception:
-                    pass
-                continue
-
-            phut = con_lai_sec // 60
-            giay = con_lai_sec % 60
-            tk.Label(
-                self.countdown_frame,
-                text=f"• {p.ma_phieu} (Bàn {p.ban.ma_ban}) — Còn {phut:02d}:{giay:02d}",
-                bg="#FFFBEB",
-                fg="#78350F",
-                font=("Segoe UI", 9, "bold"),
-                anchor="w"
-            ).pack(fill=tk.X)
-
-        if not co_cho_coc:
-            tk.Label(
-                self.countdown_frame,
-                text="Không có phiếu chờ cọc.",
-                bg="#FFFBEB",
-                fg="#92400E",
-                font=("Segoe UI", 9, "italic")
-            ).pack(anchor="w")
-
-        co_tre = False
+        muc_tre = []
         for p in getattr(self.quan_ly, "ds_phieu", []):
             if self._phan_loai_tab(p) != "da_dat":
-                continue
-            if str(getattr(p, "ngay_dat", "")).strip() != now_dt.strftime("%d/%m/%Y"):
                 continue
             try:
                 hen_dt = datetime.strptime(
@@ -1221,37 +1217,69 @@ class DatBanGUI(tk.Frame):
                 )
             except ValueError:
                 continue
-
             phut_tre = int((now_dt - hen_dt).total_seconds() // 60)
-            if 15 <= phut_tre <= 30:
-                co_tre = True
-                row = tk.Frame(self.late_frame, bg="#FEF2F2")
-                row.pack(fill=tk.X, pady=1)
-                tk.Label(
-                    row,
-                    text=f"• {p.ma_phieu} - {p.khach_hang.ten_kh} (Trễ {phut_tre}p)",
-                    bg="#FEF2F2",
-                    fg="#7F1D1D",
-                    font=("Segoe UI", 9),
-                    anchor="w"
-                ).pack(side=tk.LEFT)
-                ttk.Button(
-                    row,
-                    text="Gọi điện",
-                    command=lambda sdt_k=p.khach_hang.sdt, ten_k=p.khach_hang.ten_kh: self._goi_dien_khach(ten_k, sdt_k)
-                ).pack(side=tk.RIGHT)
+            if TRE_CANH_BAO_PHUT <= phut_tre < TRE_NO_SHOW_PHUT:
+                muc_tre.append((
+                    p.ma_phieu,
+                    f"• {p.ma_phieu} - {p.khach_hang.ten_kh} (Trễ {phut_tre}p)",
+                    (p.khach_hang.ten_kh, p.khach_hang.sdt)
+                ))
 
-        if not co_tre:
+        self._ve_khung_canh_bao(
+            self.countdown_frame, "coc", muc_coc,
+            "Không có phiếu chờ cọc.", "#FFFBEB", "#78350F", "#92400E"
+        )
+        self._ve_khung_canh_bao(
+            self.late_frame, "tre", muc_tre,
+            f"Không có khách trễ {TRE_CANH_BAO_PHUT}–{TRE_NO_SHOW_PHUT} phút.",
+            "#FEF2F2", "#7F1D1D", "#991B1B"
+        )
+
+    def _ve_khung_canh_bao(self, khung, ten, muc, thong_bao_rong, bg, fg, fg_rong):
+        """Chỉ dựng lại widget khi tập phiếu đổi; còn lại chỉ cập nhật chữ tại chỗ."""
+        if not hasattr(self, "_cache_canh_bao"):
+            self._cache_canh_bao = {}
+
+        khoa = tuple(m[0] for m in muc)
+        cache = self._cache_canh_bao.get(ten)
+
+        if cache is not None and cache["khoa"] == khoa:
+            for nhan, m in zip(cache["nhan"], muc):
+                if nhan.cget("text") != m[1]:
+                    nhan.config(text=m[1])
+            return
+
+        for w in khung.winfo_children():
+            w.destroy()
+
+        ds_nhan = []
+        if not muc:
             tk.Label(
-                self.late_frame,
-                text="Không có khách trễ 15–30 phút.",
-                bg="#FEF2F2",
-                fg="#991B1B",
+                khung, text=thong_bao_rong, bg=bg, fg=fg_rong,
                 font=("Segoe UI", 9, "italic")
             ).pack(anchor="w")
+        for ma, noi_dung, lien_he in muc:
+            if lien_he is None:
+                nhan = tk.Label(
+                    khung, text=noi_dung, bg=bg, fg=fg,
+                    font=("Segoe UI", 9, "bold"), anchor="w"
+                )
+                nhan.pack(fill=tk.X)
+            else:
+                row = tk.Frame(khung, bg=bg)
+                row.pack(fill=tk.X, pady=1)
+                nhan = tk.Label(
+                    row, text=noi_dung, bg=bg, fg=fg,
+                    font=("Segoe UI", 9), anchor="w"
+                )
+                nhan.pack(side=tk.LEFT)
+                ttk.Button(
+                    row, text="Gọi điện",
+                    command=lambda t=lien_he[0], s=lien_he[1]: self._goi_dien_khach(t, s)
+                ).pack(side=tk.RIGHT)
+            ds_nhan.append(nhan)
 
-        if da_tu_dong_huy:
-            self._nap_bang_phieu()
+        self._cache_canh_bao[ten] = {"khoa": khoa, "nhan": ds_nhan}
 
     def _goi_dien_khach(self, ten_kh, sdt):
         try:
@@ -1358,7 +1386,7 @@ class DatBanGUI(tk.Frame):
             return
         for item in self.tree.get_children():
             self.tree.delete(item)
-            self._phieu_theo_iid = {}
+        self._phieu_theo_iid = {}
 
         for p in getattr(self.quan_ly, "ds_phieu", []):
             if self._phan_loai_tab(p) != self.current_tab_key:
@@ -1680,11 +1708,11 @@ class DatBanGUI(tk.Frame):
         ban_trong_khac = [
             b for b in getattr(self.quan_ly, "ds_ban", [])
             if str(b.ma_ban) != str(phieu_chinh.ban.ma_ban)
-            and str(getattr(b, "trang_thai", "")) == "Trong"
+            and self.quan_ly.ban_dang_ranh_luc(b.ma_ban)
         ]
         if not ban_trong_khac:
             messagebox.showinfo(
-                "Thông báo", "Hiện không có bàn Trống nào khác để gộp thêm.", parent=self
+                "Thông báo", "Hiện không có bàn rảnh nào khác để gộp thêm.", parent=self
             )
             return
 
@@ -1711,13 +1739,9 @@ class DatBanGUI(tk.Frame):
                 return
             ban_phu = ban_trong_khac[idx]
             try:
-                ds_gop = list(getattr(phieu_chinh, "ds_ban_gop", []) or [])
-                if ban_phu.ma_ban not in ds_gop:
-                    ds_gop.append(ban_phu.ma_ban)
-                setattr(phieu_chinh, "ds_ban_gop", ds_gop)
-                ban_phu.trang_thai = "Dang phuc vu"
-                self.quan_ly.luu_tat_ca_du_lieu()
+                self.quan_ly.gop_them_ban_trong(phieu_chinh.ma_phieu, ban_phu.ma_ban)
                 win.destroy()
+                self._lam_moi_tat_ca()
                 messagebox.showinfo(
                     "Đã gộp bàn",
                     f"Đã gộp bàn {ban_phu.ma_ban} vào phiếu {phieu_chinh.ma_phieu}.",
@@ -1837,10 +1861,8 @@ class DatBanGUI(tk.Frame):
             return
 
         tien_mon = self._tong_tien_mon_phieu(phieu)
-        gia_ban = float(getattr(phieu.ban, "don_gia_ban", 0) or 0) + float(
-            getattr(phieu.ban, "phu_phi", 0) or 0
-        )
-        tong_bill = tien_mon + gia_ban
+        tong_bill = self.quan_ly.tong_tien_phieu(phieu)
+        gia_ban = max(tong_bill - tien_mon, 0.0)
         coc = float(getattr(phieu, "tien_coc", 0) or 0)
         con_lai = max(0.0, tong_bill - coc)
 
@@ -1889,19 +1911,13 @@ class DatBanGUI(tk.Frame):
         def xac_nhan_tt():
             try:
                 self.quan_ly.thanh_toan_phieu(phieu.ma_phieu, phuong_thuc_tt=cb_pt.get())
-                self.quan_ly.xac_nhan_don_xong(phieu.ban.ma_ban)
-                for ma_phu in list(getattr(phieu, "ds_ban_gop", []) or []):
-                    try:
-                        self.quan_ly.xac_nhan_don_xong(ma_phu)
-                    except Exception:
-                        pass
 
                 win.destroy()
                 self._chon_tab("hoan_thanh")
                 self._lam_moi_tat_ca()
                 messagebox.showinfo(
                     "Thanh toán thành công",
-                    f"Đã thanh toán phiếu {phieu.ma_phieu}, lưu lịch sử hóa đơn và trả bàn {phieu.ban.ma_ban} về Trống.",
+                    f"Đã thanh toán phiếu {phieu.ma_phieu}, lưu lịch sử hóa đơn. Bàn chuyển sang Đang dọn, hãy xác nhận dọn xong trên sơ đồ bàn.",
                     parent=self
                 )
             except Exception as e:
@@ -1961,777 +1977,367 @@ class DatBanGUI(tk.Frame):
         )
 
     
-def _lay_gia_tri(self, doi_tuong, ten_thuoc_tinh, mac_dinh=""):
-    if isinstance(doi_tuong, dict):
-        return doi_tuong.get(ten_thuoc_tinh, mac_dinh)
-
-    return getattr(doi_tuong, ten_thuoc_tinh, mac_dinh)
-
-
-def _lay_ma_ban_cua_phieu(self, phieu):
-    """Lấy mã bàn chính của phiếu."""
-    ban = self._lay_gia_tri(phieu, "ban", None)
-
-    if ban is None:
-        return ""
-
-    return str(
-        self._lay_gia_tri(ban, "ma_ban", "")
-    ).strip()
-
-
-def _phieu_thuoc_ban(self, phieu, ma_ban):
-    """Kiểm tra phiếu có liên quan đến bàn đang chọn không."""
-    ma_ban = str(ma_ban).strip().lower()
-
-    ds_ma_ban = set()
-
-    ma_chinh = self._lay_ma_ban_cua_phieu(phieu)
-
-    if ma_chinh:
-        ds_ma_ban.add(ma_chinh.lower())
-
-    ds_ban_gop = self._lay_gia_tri(
-        phieu, "ds_ban_gop", []
-    ) or []
-
-    for ma_phu in ds_ban_gop:
-        ds_ma_ban.add(str(ma_phu).strip().lower())
-
-    return ma_ban in ds_ma_ban
-
-
-def mo_danh_sach_phieu_theo_ban(self, ma_ban):
-    """Hiển thị tất cả phiếu thuộc bàn được chọn."""
-
-    win = tk.Toplevel(self)
-    win.title(f"Danh sách phiếu - Bàn {ma_ban}")
-    win.geometry("900x500")
-    win.minsize(750, 400)
-    win.transient(self.winfo_toplevel())
-
-    khung = tk.Frame(win, bg="#F8FAFC", padx=15, pady=12)
-    khung.pack(fill=tk.BOTH, expand=True)
-
-    tk.Label(
-        khung,
-        text=f"DANH SÁCH PHIẾU ĐẶT BÀN {ma_ban}",
-        font=("Segoe UI", 15, "bold"),
-        bg="#F8FAFC",
-        fg="#0F172A"
-    ).pack(anchor="w", pady=(0, 10))
-
-    tk.Label(
-        khung,
-        text="Danh sách bao gồm tất cả trạng thái phiếu của bàn này.",
-        font=("Segoe UI", 9),
-        bg="#F8FAFC",
-        fg="#64748B"
-    ).pack(anchor="w", pady=(0, 10))
-
-    cot = (
-        "ma_phieu",
-        "khach_hang",
-        "sdt",
-        "ngay_gio",
-        "so_khach",
-        "trang_thai"
-    )
-
-    tree = ttk.Treeview(
-        khung,
-        columns=cot,
-        show="headings",
-        height=13
-    )
-
-    cau_hinh = [
-        ("ma_phieu", "Mã phiếu", 100),
-        ("khach_hang", "Tên khách hàng", 175),
-        ("sdt", "Số điện thoại", 120),
-        ("ngay_gio", "Ngày giờ đặt", 150),
-        ("so_khach", "Số khách", 85),
-        ("trang_thai", "Trạng thái", 150)
-    ]
-
-    for ma_cot, tieu_de, rong in cau_hinh:
-        tree.heading(ma_cot, text=tieu_de)
-        tree.column(
-            ma_cot,
-            width=rong,
-            anchor="center"
-        )
-
-    tree.pack(fill=tk.BOTH, expand=True)
-
-    # Dùng ID riêng cho từng dòng, không dùng mã phiếu
-    # vì dữ liệu hiện tại có thể chứa mã phiếu trùng.
-    danh_sach_theo_iid = {}
-
-    dem = 0
-
-    for phieu in getattr(self.quan_ly, "ds_phieu", []):
-
-        if not self._phieu_thuoc_ban(phieu, ma_ban):
-            continue
-
-        khach = self._lay_gia_tri(
-            phieu, "khach_hang", None
-        )
-
-        ten_kh = self._lay_gia_tri(
-            khach, "ten_kh", "Chưa có tên"
-        )
-
-        sdt = self._lay_gia_tri(
-            khach, "sdt", ""
-        )
-
-        ma_phieu = self._lay_gia_tri(
-            phieu, "ma_phieu", ""
-        )
-
-        ngay = self._lay_gia_tri(
-            phieu, "ngay_dat", ""
-        )
-
-        gio = self._lay_gia_tri(
-            phieu, "gio_dat", ""
-        )
-
-        so_khach = self._lay_gia_tri(
-            phieu, "so_khach", 0
-        )
-
-        trang_thai = self._ten_hien_thi_trang_thai(
-            phieu
-        )
-
-        iid = f"phieu_ban_{dem}"
-        dem += 1
-
-        danh_sach_theo_iid[iid] = phieu
-
-        tree.insert(
-            "",
-            tk.END,
-            iid=iid,
-            values=(
-                ma_phieu,
-                ten_kh,
-                sdt,
-                f"{gio} - {ngay}",
-                f"{so_khach} người",
-                trang_thai
-            )
-        )
-
-    if dem == 0:
-        tk.Label(
-            khung,
-            text=f"Chưa tìm thấy phiếu đặt bàn {ma_ban}.",
-            font=("Segoe UI", 11, "italic"),
-            bg="#F8FAFC",
-            fg="#DC2626"
-        ).pack(pady=10)
-
-    def xem_chi_tiet(_=None):
-        selected = tree.selection()
-
-        if not selected:
-            messagebox.showwarning(
-                "Chưa chọn phiếu",
-                "Vui lòng chọn một phiếu để xem chi tiết.",
-                parent=win
-            )
-            return
-
-        phieu = danh_sach_theo_iid.get(selected[0])
-
-        if phieu:
-            self._mo_popup_chi_tiet_phieu_day_du(
-                phieu,
-                win
-            )
-
-    tree.bind("<Double-1>", xem_chi_tiet)
-
-    khung_nut = tk.Frame(khung, bg="#F8FAFC")
-    khung_nut.pack(fill=tk.X, pady=(10, 0))
-
-    ttk.Button(
-        khung_nut,
-        text="Xem chi tiết phiếu",
-        command=xem_chi_tiet
-    ).pack(side=tk.LEFT)
-
-    ttk.Button(
-        khung_nut,
-        text="Đóng",
-        command=win.destroy
-    ).pack(side=tk.RIGHT)
-
-
-def _mo_popup_chi_tiet_phieu_day_du(self, phieu, parent=None):
-    """Hiển thị thông tin đầy đủ của một phiếu đặt."""
-
-    win = tk.Toplevel(self)
-    win.title(
-        f"Chi tiết phiếu {self._lay_gia_tri(phieu, 'ma_phieu', '')}"
-    )
-    win.geometry("720x620")
-    win.minsize(600, 500)
-
-    if parent:
-        win.transient(parent)
-
-    khung = tk.Frame(
-        win,
-        bg="#FFFFFF",
-        padx=18,
-        pady=15
-    )
-    khung.pack(fill=tk.BOTH, expand=True)
-
-    ma_phieu = self._lay_gia_tri(
-        phieu, "ma_phieu", ""
-    )
-
-    khach = self._lay_gia_tri(
-        phieu, "khach_hang", None
-    )
-
-    ban = self._lay_gia_tri(
-        phieu, "ban", None
-    )
-
-    ten_kh = self._lay_gia_tri(
-        khach, "ten_kh", ""
-    )
-
-    sdt = self._lay_gia_tri(
-        khach, "sdt", ""
-    )
-
-    email = self._lay_gia_tri(
-        khach, "email", ""
-    )
-
-    ma_ban = self._lay_gia_tri(
-        ban, "ma_ban", ""
-    )
-
-    ngay = self._lay_gia_tri(
-        phieu, "ngay_dat", ""
-    )
-
-    gio = self._lay_gia_tri(
-        phieu, "gio_dat", ""
-    )
-
-    so_khach = self._lay_gia_tri(
-        phieu, "so_khach", 0
-    )
-
-    tien_coc = float(
-        self._lay_gia_tri(phieu, "tien_coc", 0) or 0
-    )
-
-    trang_thai = self._ten_hien_thi_trang_thai(
-        phieu
-    )
-
-    tk.Label(
-        khung,
-        text=f"CHI TIẾT PHIẾU {ma_phieu}",
-        font=("Segoe UI", 16, "bold"),
-        bg="#FFFFFF",
-        fg="#0F172A"
-    ).pack(anchor="w", pady=(0, 12))
-
-    thong_tin = [
-        ("Mã phiếu", ma_phieu),
-        ("Trạng thái", trang_thai),
-        ("Tên khách hàng", ten_kh),
-        ("Số điện thoại", sdt),
-        ("Email", email),
-        ("Mã bàn", ma_ban),
-        ("Ngày đặt", ngay),
-        ("Giờ đặt", gio),
-        ("Số khách", f"{so_khach} người"),
-        ("Tiền cọc", f"{tien_coc:,.0f} VNĐ"),
-        (
-            "Nguồn khách",
-            self._lay_gia_tri(phieu, "nguon_khach", "")
-        ),
-        (
-            "Phương thức thanh toán",
-            self._lay_gia_tri(phieu, "phuong_thuc_tt", "")
-        )
-    ]
-
-    bang_thong_tin = tk.Frame(
-        khung,
-        bg="#FFFFFF"
-    )
-    bang_thong_tin.pack(fill=tk.X)
-
-    for dong, (nhan, gia_tri) in enumerate(thong_tin):
-        tk.Label(
-            bang_thong_tin,
-            text=nhan + ":",
-            font=("Segoe UI", 9, "bold"),
-            bg="#FFFFFF",
-            anchor="w",
-            width=23
-        ).grid(
-            row=dong,
-            column=0,
-            sticky="w",
-            pady=3
-        )
-
-        tk.Label(
-            bang_thong_tin,
-            text=str(gia_tri or "—"),
-            font=("Segoe UI", 9),
-            bg="#FFFFFF",
-            anchor="w"
-        ).grid(
-            row=dong,
-            column=1,
-            sticky="w",
-            pady=3
-        )
-
-    tk.Label(
-        khung,
-        text="DANH SÁCH MÓN ĐẶT TRƯỚC",
-        font=("Segoe UI", 11, "bold"),
-        bg="#FFFFFF",
-        fg="#0F172A"
-    ).pack(anchor="w", pady=(16, 7))
-
-    cot_mon = (
-        "ma_mon",
-        "ten_mon",
-        "so_luong",
-        "don_gia",
-        "thanh_tien"
-    )
-
-    tree_mon = ttk.Treeview(
-        khung,
-        columns=cot_mon,
-        show="headings",
-        height=7
-    )
-
-    for cot, tieu_de, rong in [
-        ("ma_mon", "Mã món", 80),
-        ("ten_mon", "Tên món", 220),
-        ("so_luong", "Số lượng", 80),
-        ("don_gia", "Đơn giá", 110),
-        ("thanh_tien", "Thành tiền", 120)
-    ]:
-        tree_mon.heading(cot, text=tieu_de)
-        tree_mon.column(cot, width=rong, anchor="center")
-
-    tree_mon.pack(fill=tk.BOTH, expand=True)
-
-    ds_mon = self._lay_gia_tri(
-        phieu, "ds_mon_dat", []
-    ) or []
-
-    tong_tien_mon = 0
-
-    for mon in ds_mon:
-        ma_mon = self._lay_gia_tri(mon, "ma_mon", "")
-        ten_mon = self._lay_gia_tri(mon, "ten_mon", "")
-        so_luong = float(
-            self._lay_gia_tri(mon, "so_luong", 1) or 1
-        )
-        don_gia = float(
-            self._lay_gia_tri(mon, "don_gia", 0) or 0
-        )
-
-        thanh_tien = float(
-            self._lay_gia_tri(
-                mon,
-                "thanh_tien",
-                so_luong * don_gia
-            ) or 0
-        )
-
-        tong_tien_mon += thanh_tien
-
-        tree_mon.insert(
-            "",
-            tk.END,
-            values=(
-                ma_mon,
-                ten_mon,
-                so_luong,
-                f"{don_gia:,.0f}đ",
-                f"{thanh_tien:,.0f}đ"
-            )
-        )
-
-    tk.Label(
-        khung,
-        text=f"Tổng tiền món đặt trước: {tong_tien_mon:,.0f} VNĐ",
-        font=("Segoe UI", 10, "bold"),
-        bg="#FFFFFF",
-        fg="#0F766E"
-    ).pack(anchor="e", pady=8)
-
-    ttk.Button(
-        khung,
-        text="Đóng",
-        command=win.destroy
-    ).pack(anchor="e", pady=(5, 0))
-
-
     # ==================================================
     # TÍCH HỢP SƠ ĐỒ BÀN (MainDashboard)
     # ==================================================
+
+    def mo_thanh_toan_theo_ban(self, ma_ban):
+        self._chon_tab("dang_phuc_vu")
+
+        for iid, p in self._phieu_theo_iid.items():
+            if (
+                self._phieu_thuoc_ban(p, ma_ban)
+                and self._phan_loai_tab(p) == "dang_phuc_vu"
+                and self.tree.exists(iid)
+            ):
+                self.tree.selection_set(iid)
+                self.tree.focus(iid)
+                self.tree.see(iid)
+                self._thanh_toan_va_tra_ban()
+                return
+
+        messagebox.showwarning(
+            "Không tìm thấy phiếu",
+            f"Không có phiếu Đang phục vụ cho bàn {ma_ban}.",
+            parent=self
+        )
 
     def chon_ban_dat_truoc(self, ma_ban):
         self.ban_duoc_chon_tu_so_do = ma_ban
         self._mo_popup_tao_phieu_buoc_1()
 
     
-def _gia_tri_phieu(self, doi_tuong, ten, mac_dinh=""):
-    if isinstance(doi_tuong, dict):
-        return doi_tuong.get(ten, mac_dinh)
+    def _gia_tri_phieu(self, doi_tuong, ten, mac_dinh=""):
+        if isinstance(doi_tuong, dict):
+            return doi_tuong.get(ten, mac_dinh)
 
-    return getattr(doi_tuong, ten, mac_dinh)
-
-
-def _ma_ban_phieu(self, phieu):
-    ban = self._gia_tri_phieu(phieu, "ban", None)
-
-    return str(
-        self._gia_tri_phieu(ban, "ma_ban", "")
-    ).strip()
+        return getattr(doi_tuong, ten, mac_dinh)
 
 
-def _phieu_thuoc_ban(self, phieu, ma_ban):
-    ma_ban = str(ma_ban).strip().casefold()
+    def _ma_ban_phieu(self, phieu):
+        ban = self._gia_tri_phieu(phieu, "ban", None)
 
-    # Kiểm tra bàn chính
-    if self._ma_ban_phieu(phieu).casefold() == ma_ban:
-        return True
+        return str(
+            self._gia_tri_phieu(ban, "ma_ban", "")
+        ).strip()
 
-    # Kiểm tra các bàn được gộp
-    ds_ban_gop = self._gia_tri_phieu(
-        phieu, "ds_ban_gop", []
-    ) or []
 
-    for ban in ds_ban_gop:
-        if isinstance(ban, dict):
-            ma_phu = ban.get("ma_ban", "")
-        else:
-            ma_phu = str(ban)
+    def _phieu_thuoc_ban(self, phieu, ma_ban):
+        ma_ban = str(ma_ban).strip().casefold()
 
-        if str(ma_phu).strip().casefold() == ma_ban:
+        # Kiểm tra bàn chính
+        if self._ma_ban_phieu(phieu).casefold() == ma_ban:
             return True
 
-    return False
+        # Kiểm tra các bàn được gộp
+        ds_ban_gop = self._gia_tri_phieu(
+            phieu, "ds_ban_gop", []
+        ) or []
+
+        for ban in ds_ban_gop:
+            if isinstance(ban, dict):
+                ma_phu = ban.get("ma_ban", "")
+            else:
+                ma_phu = str(ban)
+
+            if str(ma_phu).strip().casefold() == ma_ban:
+                return True
+
+        return False
 
 
-def mo_danh_sach_phieu_theo_ban(self, ma_ban):
-    ds_phieu = [
-        p for p in getattr(self.quan_ly, "ds_phieu", [])
-        if self._phieu_thuoc_ban(p, ma_ban)
-    ]
+    def mo_danh_sach_phieu_theo_ban(self, ma_ban):
+        ds_phieu = [
+            p for p in getattr(self.quan_ly, "ds_phieu", [])
+            if self._phieu_thuoc_ban(p, ma_ban)
+        ]
 
-    win = tk.Toplevel(self)
-    win.title(f"Danh sách phiếu - Bàn {ma_ban}")
-    win.geometry("900x480")
-    win.transient(self.winfo_toplevel())
+        win = tk.Toplevel(self)
+        win.title(f"Danh sách phiếu - Bàn {ma_ban}")
+        win.geometry("900x480")
+        win.transient(self.winfo_toplevel())
 
-    khung = tk.Frame(win, padx=15, pady=12)
-    khung.pack(fill=tk.BOTH, expand=True)
+        khung = tk.Frame(win, padx=15, pady=12)
+        khung.pack(fill=tk.BOTH, expand=True)
 
-    tk.Label(
-        khung,
-        text=f"DANH SÁCH PHIẾU ĐẶT BÀN {ma_ban}",
-        font=("Segoe UI", 15, "bold")
-    ).pack(anchor="w", pady=(0, 10))
+        tk.Label(
+            khung,
+            text=f"DANH SÁCH PHIẾU ĐẶT BÀN {ma_ban}",
+            font=("Segoe UI", 15, "bold")
+        ).pack(anchor="w", pady=(0, 10))
 
-    tk.Label(
-        khung,
-        text=f"Tổng số phiếu: {len(ds_phieu)}",
-        font=("Segoe UI", 10)
-    ).pack(anchor="w", pady=(0, 8))
+        tk.Label(
+            khung,
+            text=f"Tổng số phiếu: {len(ds_phieu)}",
+            font=("Segoe UI", 10)
+        ).pack(anchor="w", pady=(0, 8))
 
-    cot = (
-        "ma_phieu", "ten_kh", "sdt",
-        "ngay_gio", "so_khach", "trang_thai"
-    )
-
-    tree = ttk.Treeview(
-        khung,
-        columns=cot,
-        show="headings",
-        height=12
-    )
-
-    headers = {
-        "ma_phieu": "Mã phiếu",
-        "ten_kh": "Tên khách hàng",
-        "sdt": "Số điện thoại",
-        "ngay_gio": "Ngày giờ đặt",
-        "so_khach": "Số khách",
-        "trang_thai": "Trạng thái"
-    }
-
-    widths = {
-        "ma_phieu": 100,
-        "ten_kh": 180,
-        "sdt": 120,
-        "ngay_gio": 150,
-        "so_khach": 90,
-        "trang_thai": 150
-    }
-
-    for c in cot:
-        tree.heading(c, text=headers[c])
-        tree.column(
-            c,
-            width=widths[c],
-            anchor="center"
+        cot = (
+            "ma_phieu", "ten_kh", "sdt",
+            "ngay_gio", "so_khach", "trang_thai"
         )
 
-    tree.pack(
-        fill=tk.BOTH,
-        expand=True,
-        pady=5
-    )
-
-    phieu_theo_iid = {}
-
-    for i, p in enumerate(ds_phieu):
-        kh = self._gia_tri_phieu(
-            p, "khach_hang", None
+        tree = ttk.Treeview(
+            khung,
+            columns=cot,
+            show="headings",
+            height=12
         )
+
+        headers = {
+            "ma_phieu": "Mã phiếu",
+            "ten_kh": "Tên khách hàng",
+            "sdt": "Số điện thoại",
+            "ngay_gio": "Ngày giờ đặt",
+            "so_khach": "Số khách",
+            "trang_thai": "Trạng thái"
+        }
+
+        widths = {
+            "ma_phieu": 100,
+            "ten_kh": 180,
+            "sdt": 120,
+            "ngay_gio": 150,
+            "so_khach": 90,
+            "trang_thai": 150
+        }
+
+        for c in cot:
+            tree.heading(c, text=headers[c])
+            tree.column(
+                c,
+                width=widths[c],
+                anchor="center"
+            )
+
+        tree.pack(
+            fill=tk.BOTH,
+            expand=True,
+            pady=5
+        )
+
+        phieu_theo_iid = {}
+
+        for i, p in enumerate(ds_phieu):
+            kh = self._gia_tri_phieu(
+                p, "khach_hang", None
+            )
+
+            ten = self._gia_tri_phieu(kh, "ten_kh", "")
+            sdt = self._gia_tri_phieu(kh, "sdt", "")
+
+            ngay = self._gia_tri_phieu(p, "ngay_dat", "")
+            gio = self._gia_tri_phieu(p, "gio_dat", "")
+            so_khach = self._gia_tri_phieu(p, "so_khach", "")
+
+            ma = self._gia_tri_phieu(p, "ma_phieu", "")
+            trang_thai = self._ten_hien_thi_trang_thai(p)
+
+            iid = f"ban_{ma_ban}_{i}"
+
+            tree.insert(
+                "",
+                tk.END,
+                iid=iid,
+                values=(
+                    ma,
+                    ten,
+                    sdt,
+                    f"{ngay} {gio}",
+                    so_khach,
+                    trang_thai
+                )
+            )
+
+            phieu_theo_iid[iid] = p
+
+        def xem_chi_tiet(event=None):
+            selected = tree.selection()
+
+            if not selected:
+                messagebox.showwarning(
+                    "Chưa chọn phiếu",
+                    "Vui lòng chọn phiếu cần xem.",
+                    parent=win
+                )
+                return
+
+            phieu = phieu_theo_iid.get(selected[0])
+
+            if phieu:
+                self._mo_popup_chi_tiet_phieu_day_du(
+                    phieu,
+                    parent=win
+                )
+
+        tree.bind("<Double-1>", xem_chi_tiet)
+
+        nut = tk.Frame(khung)
+        nut.pack(fill=tk.X, pady=(8, 0))
+
+        ttk.Button(
+            nut,
+            text="Xem chi tiết phiếu",
+            command=xem_chi_tiet
+        ).pack(side=tk.LEFT)
+
+        ttk.Button(
+            nut,
+            text="Đóng",
+            command=win.destroy
+        ).pack(side=tk.RIGHT)
+
+        if not ds_phieu:
+            tk.Label(
+                khung,
+                text=f"Bàn {ma_ban} hiện chưa có phiếu đặt.",
+                fg="#DC2626",
+                font=("Segoe UI", 10)
+            ).pack(anchor="w", pady=5)
+
+
+    def _mo_popup_chi_tiet_phieu_day_du(self, phieu, parent=None):
+        win = tk.Toplevel(parent or self)
+        win.title(
+            f"Chi tiết phiếu {self._gia_tri_phieu(phieu, 'ma_phieu', '')}"
+        )
+        win.geometry("700x570")
+        win.transient(parent or self)
+
+        khung = tk.Frame(win, padx=18, pady=15)
+        khung.pack(fill=tk.BOTH, expand=True)
+
+        ma = self._gia_tri_phieu(phieu, "ma_phieu", "")
+        kh = self._gia_tri_phieu(phieu, "khach_hang", None)
+        ban = self._gia_tri_phieu(phieu, "ban", None)
 
         ten = self._gia_tri_phieu(kh, "ten_kh", "")
         sdt = self._gia_tri_phieu(kh, "sdt", "")
+        email = self._gia_tri_phieu(kh, "email", "")
 
-        ngay = self._gia_tri_phieu(p, "ngay_dat", "")
-        gio = self._gia_tri_phieu(p, "gio_dat", "")
-        so_khach = self._gia_tri_phieu(p, "so_khach", "")
+        ma_ban = self._gia_tri_phieu(ban, "ma_ban", "")
+        ngay = self._gia_tri_phieu(phieu, "ngay_dat", "")
+        gio = self._gia_tri_phieu(phieu, "gio_dat", "")
+        so_khach = self._gia_tri_phieu(phieu, "so_khach", "")
 
-        ma = self._gia_tri_phieu(p, "ma_phieu", "")
-        trang_thai = self._ten_hien_thi_trang_thai(p)
-
-        iid = f"ban_{ma_ban}_{i}"
-
-        tree.insert(
-            "",
-            tk.END,
-            iid=iid,
-            values=(
-                ma,
-                ten,
-                sdt,
-                f"{ngay} {gio}",
-                so_khach,
-                trang_thai
-            )
+        tien_coc = float(
+            self._gia_tri_phieu(phieu, "tien_coc", 0) or 0
         )
 
-        phieu_theo_iid[iid] = p
+        trang_thai = self._ten_hien_thi_trang_thai(phieu)
 
-    def xem_chi_tiet(event=None):
-        selected = tree.selection()
-
-        if not selected:
-            messagebox.showwarning(
-                "Chưa chọn phiếu",
-                "Vui lòng chọn phiếu cần xem.",
-                parent=win
-            )
-            return
-
-        phieu = phieu_theo_iid.get(selected[0])
-
-        if phieu:
-            self._mo_popup_chi_tiet_phieu_day_du(
-                phieu,
-                parent=win
-            )
-
-    tree.bind("<Double-1>", xem_chi_tiet)
-
-    nut = tk.Frame(khung)
-    nut.pack(fill=tk.X, pady=(8, 0))
-
-    ttk.Button(
-        nut,
-        text="Xem chi tiết phiếu",
-        command=xem_chi_tiet
-    ).pack(side=tk.LEFT)
-
-    ttk.Button(
-        nut,
-        text="Đóng",
-        command=win.destroy
-    ).pack(side=tk.RIGHT)
-
-    if not ds_phieu:
         tk.Label(
             khung,
-            text=f"Bàn {ma_ban} hiện chưa có phiếu đặt.",
-            fg="#DC2626",
-            font=("Segoe UI", 10)
-        ).pack(anchor="w", pady=5)
+            text=f"CHI TIẾT PHIẾU ĐẶT BÀN {ma}",
+            font=("Segoe UI", 15, "bold")
+        ).pack(anchor="w", pady=(0, 12))
 
-
-def _mo_popup_chi_tiet_phieu_day_du(self, phieu, parent=None):
-    win = tk.Toplevel(parent or self)
-    win.title(
-        f"Chi tiết phiếu {self._gia_tri_phieu(phieu, 'ma_phieu', '')}"
-    )
-    win.geometry("700x570")
-    win.transient(parent or self)
-
-    khung = tk.Frame(win, padx=18, pady=15)
-    khung.pack(fill=tk.BOTH, expand=True)
-
-    ma = self._gia_tri_phieu(phieu, "ma_phieu", "")
-    kh = self._gia_tri_phieu(phieu, "khach_hang", None)
-    ban = self._gia_tri_phieu(phieu, "ban", None)
-
-    ten = self._gia_tri_phieu(kh, "ten_kh", "")
-    sdt = self._gia_tri_phieu(kh, "sdt", "")
-    email = self._gia_tri_phieu(kh, "email", "")
-
-    ma_ban = self._gia_tri_phieu(ban, "ma_ban", "")
-    ngay = self._gia_tri_phieu(phieu, "ngay_dat", "")
-    gio = self._gia_tri_phieu(phieu, "gio_dat", "")
-    so_khach = self._gia_tri_phieu(phieu, "so_khach", "")
-
-    tien_coc = float(
-        self._gia_tri_phieu(phieu, "tien_coc", 0) or 0
-    )
-
-    trang_thai = self._ten_hien_thi_trang_thai(phieu)
-
-    tk.Label(
-        khung,
-        text=f"CHI TIẾT PHIẾU ĐẶT BÀN {ma}",
-        font=("Segoe UI", 15, "bold")
-    ).pack(anchor="w", pady=(0, 12))
-
-    thong_tin = [
-        ("Mã phiếu", ma),
-        ("Trạng thái", trang_thai),
-        ("Tên khách hàng", ten),
-        ("Số điện thoại", sdt),
-        ("Email", email),
-        ("Bàn chính", ma_ban),
-        ("Ngày đặt", ngay),
-        ("Giờ đặt", gio),
-        ("Số khách", so_khach),
-        ("Tiền cọc", f"{tien_coc:,.0f} VNĐ"),
-        (
-            "Nguồn khách",
-            self._gia_tri_phieu(phieu, "nguon_khach", "")
-        ),
-        (
-            "Phương thức thanh toán",
-            self._gia_tri_phieu(phieu, "phuong_thuc_tt", "")
-        )
-    ]
-
-    for nhan, gia_tri in thong_tin:
-        dong = tk.Frame(khung)
-        dong.pack(fill=tk.X, pady=3)
-
-        tk.Label(
-            dong,
-            text=f"{nhan}:",
-            width=24,
-            anchor="w",
-            font=("Segoe UI", 10, "bold")
-        ).pack(side=tk.LEFT)
-
-        tk.Label(
-            dong,
-            text=str(gia_tri),
-            anchor="w",
-            font=("Segoe UI", 10)
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True)
-
-    tk.Label(
-        khung,
-        text="MÓN ĂN ĐẶT TRƯỚC",
-        font=("Segoe UI", 11, "bold")
-    ).pack(anchor="w", pady=(15, 6))
-
-    cot = ("ten_mon", "so_luong", "don_gia", "thanh_tien")
-
-    tree_mon = ttk.Treeview(
-        khung,
-        columns=cot,
-        show="headings",
-        height=7
-    )
-
-    tree_mon.heading("ten_mon", text="Tên món")
-    tree_mon.heading("so_luong", text="Số lượng")
-    tree_mon.heading("don_gia", text="Đơn giá")
-    tree_mon.heading("thanh_tien", text="Thành tiền")
-
-    tree_mon.column("ten_mon", width=260)
-    tree_mon.column("so_luong", width=90, anchor="center")
-    tree_mon.column("don_gia", width=130, anchor="center")
-    tree_mon.column("thanh_tien", width=140, anchor="center")
-
-    tree_mon.pack(fill=tk.BOTH, expand=True)
-
-    ds_mon = self._gia_tri_phieu(
-        phieu, "ds_mon_dat", []
-    ) or []
-
-    for mon in ds_mon:
-        ten_mon = self._gia_tri_phieu(mon, "ten_mon", "")
-        so_luong = self._gia_tri_phieu(mon, "so_luong", 1)
-        don_gia = float(
-            self._gia_tri_phieu(mon, "don_gia", 0) or 0
-        )
-        thanh_tien = float(
-            self._gia_tri_phieu(
-                mon, "thanh_tien", don_gia * so_luong
-            ) or 0
-        )
-
-        tree_mon.insert(
-            "",
-            tk.END,
-            values=(
-                ten_mon,
-                so_luong,
-                f"{don_gia:,.0f}đ",
-                f"{thanh_tien:,.0f}đ"
+        thong_tin = [
+            ("Mã phiếu", ma),
+            ("Trạng thái", trang_thai),
+            ("Tên khách hàng", ten),
+            ("Số điện thoại", sdt),
+            ("Email", email),
+            ("Bàn chính", ma_ban),
+            ("Ngày đặt", ngay),
+            ("Giờ đặt", gio),
+            ("Số khách", so_khach),
+            ("Tiền cọc", f"{tien_coc:,.0f} VNĐ"),
+            (
+                "Nguồn khách",
+                self._gia_tri_phieu(phieu, "nguon_khach", "")
+            ),
+            (
+                "Phương thức thanh toán",
+                self._gia_tri_phieu(phieu, "phuong_thuc_tt", "")
             )
+        ]
+
+        for nhan, gia_tri in thong_tin:
+            dong = tk.Frame(khung)
+            dong.pack(fill=tk.X, pady=3)
+
+            tk.Label(
+                dong,
+                text=f"{nhan}:",
+                width=24,
+                anchor="w",
+                font=("Segoe UI", 10, "bold")
+            ).pack(side=tk.LEFT)
+
+            tk.Label(
+                dong,
+                text=str(gia_tri),
+                anchor="w",
+                font=("Segoe UI", 10)
+            ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        tk.Label(
+            khung,
+            text="MÓN ĂN ĐẶT TRƯỚC",
+            font=("Segoe UI", 11, "bold")
+        ).pack(anchor="w", pady=(15, 6))
+
+        cot = ("ten_mon", "so_luong", "don_gia", "thanh_tien")
+
+        tree_mon = ttk.Treeview(
+            khung,
+            columns=cot,
+            show="headings",
+            height=7
         )
 
-    if not ds_mon:
-        tree_mon.insert(
-            "",
-            tk.END,
-            values=("Chưa đặt món trước", "", "", "")
-        )
+        tree_mon.heading("ten_mon", text="Tên món")
+        tree_mon.heading("so_luong", text="Số lượng")
+        tree_mon.heading("don_gia", text="Đơn giá")
+        tree_mon.heading("thanh_tien", text="Thành tiền")
 
-    ttk.Button(
-        khung,
-        text="Đóng",
-        command=win.destroy
-    ).pack(anchor="e", pady=(10, 0))
+        tree_mon.column("ten_mon", width=260)
+        tree_mon.column("so_luong", width=90, anchor="center")
+        tree_mon.column("don_gia", width=130, anchor="center")
+        tree_mon.column("thanh_tien", width=140, anchor="center")
+
+        tree_mon.pack(fill=tk.BOTH, expand=True)
+
+        ds_mon = self._gia_tri_phieu(
+            phieu, "ds_mon_dat", []
+        ) or []
+
+        for mon in ds_mon:
+            ten_mon = self._gia_tri_phieu(mon, "ten_mon", "")
+            so_luong = self._gia_tri_phieu(mon, "so_luong", 1)
+            don_gia = float(
+                self._gia_tri_phieu(mon, "don_gia", 0) or 0
+            )
+            thanh_tien = float(
+                self._gia_tri_phieu(
+                    mon, "thanh_tien", don_gia * so_luong
+                ) or 0
+            )
+
+            tree_mon.insert(
+                "",
+                tk.END,
+                values=(
+                    ten_mon,
+                    so_luong,
+                    f"{don_gia:,.0f}đ",
+                    f"{thanh_tien:,.0f}đ"
+                )
+            )
+
+        if not ds_mon:
+            tree_mon.insert(
+                "",
+                tk.END,
+                values=("Chưa đặt món trước", "", "", "")
+            )
+
+        ttk.Button(
+            khung,
+            text="Đóng",
+            command=win.destroy
+        ).pack(anchor="e", pady=(10, 0))
 
 
     def mo_checkin_theo_ban(self, ma_ban):
