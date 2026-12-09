@@ -409,17 +409,12 @@ def tai_thuc_don_tu_web(url, timeout=8):
     except (
         requests.exceptions.RequestException,
         ConnectionError,
-        Timeout,
+        requests.exceptions.Timeout,
         ValueError,
         json.JSONDecodeError
     ):
-        ds = lam_sach_danh_sach_thuc_don(
-            MENU_MAC_DINH
-        )
-
-        _ghi_json(ds)
-
-        return ds
+        # Giữ menu hiện có để không làm lệch mã món của các phiếu cũ
+        return lay_danh_sach_thuc_don()
 
 
 
