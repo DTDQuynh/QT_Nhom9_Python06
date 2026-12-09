@@ -61,7 +61,9 @@ class CanvasBan(tk.Frame):
         nguoi_dung=None,
         on_dat_ban=None,
         on_checkin=None,
-        on_thanh_toan=None
+        on_thanh_toan=None,
+        on_xem_phieu_ban=None
+        self.on_xem_phieu_ban = on_xem_phieu_ban
     ):
         super().__init__(master)
 
@@ -72,6 +74,7 @@ class CanvasBan(tk.Frame):
         self.on_dat_ban = on_dat_ban
         self.on_checkin = on_checkin
         self.on_thanh_toan = on_thanh_toan
+        self.on_xem_phieu_ban = on_xem_phieu_ban
 
         self.widgets = {}
         self.canvas_items = {}
@@ -497,51 +500,8 @@ class CanvasBan(tk.Frame):
         )
 
     def _xu_ly_nhan_doi(self, ban_hien_thi):
-        ban = self.quan_ly.tim_ban_theo_ma(
-            ban_hien_thi.ma_ban
-        )
-
-        if ban is None:
-            return
-
-        trang_thai = self._lay_trang_thai_chuan(ban)
-
-        if trang_thai == "Trống":
-            if self.on_dat_ban:
-                self.on_dat_ban(ban)
-
-        elif trang_thai == "Đã đặt":
-            if self.on_checkin:
-                self.on_checkin(ban)
-
-        elif trang_thai in (
-            "Đang phục vụ",
-            "Chờ thanh toán"
-        ):
-            if self.on_thanh_toan:
-                self.on_thanh_toan(ban)
-
-        elif trang_thai == "Chờ cọc":
-            messagebox.showinfo(
-                "Thông tin bàn",
-                f"Bàn {ban.ma_ban} đang chờ xác nhận tiền cọc."
-            )
-
-        elif trang_thai == "Đang dọn":
-            messagebox.showinfo(
-                "Thông tin bàn",
-                f"Bàn {ban.ma_ban} đang được dọn dẹp."
-            )
-
-        elif trang_thai == "Bảo trì":
-            messagebox.showinfo(
-                "Thông tin bàn",
-                f"Bàn {ban.ma_ban} đang bảo trì."
-            )
-
-    # =====================================================
-    # BỘ LỌC NGÀY GIỜ
-    # =====================================================
+        return
+        
 
     def loc_ban_theo_thoi_gian(self):
         ngay = self.ngay_loc_var.get().strip()
@@ -872,11 +832,14 @@ class CanvasBan(tk.Frame):
 
         if self.che_do_chinh_sua:
             self._bat_dau_keo(event)
+            return
 
-    # =====================================================
-    # KÉO THẢ VÀ LƯU VỊ TRÍ
-    # =====================================================
+        ban = self.quan_ly.tim_ban_theo_ma(ma_ban)
 
+        if ban is not None and callable(self.on_xem_phieu_ban):
+            self.on_xem_phieu_ban(ban)
+
+ 
     def _bat_dau_keo(self, event):
         if not self.che_do_chinh_sua:
             return
