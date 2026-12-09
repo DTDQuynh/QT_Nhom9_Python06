@@ -1,10 +1,11 @@
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, simpledialog
 from datetime import datetime, timedelta
 from copy import copy
 
 from gui.table_widget import TableWidget
+from services.quan_ly import THOI_LUONG_LUOT_PHUT, THOI_GIAN_DEM_PHUT
 
 
 class CanvasBan(tk.Frame):
@@ -47,6 +48,16 @@ class CanvasBan(tk.Frame):
         "bảo trì": "Bảo trì"
     }
 
+    TEN_KHONG_DAU = {
+        "Trống": "Trong",
+        "Chờ cọc": "Cho coc",
+        "Đã đặt": "Da dat",
+        "Đang phục vụ": "Dang phuc vu",
+        "Chờ thanh toán": "Cho thanh toan",
+        "Đang dọn": "Dang don",
+        "Bảo trì": "Bao tri"
+    }
+
     TRANG_THAI_PHIEU_HOAT_DONG = (
         "da dat",
         "cho coc",
@@ -54,7 +65,7 @@ class CanvasBan(tk.Frame):
         "cho thanh toan"
     )
 
-def __init__(
+    def __init__(
         self,
         master,
         quan_ly,
@@ -209,19 +220,24 @@ def __init__(
             pady=5
         )
 
+        hang1 = ttk.Frame(khung)
+        hang1.pack(fill="x")
+        hang2 = ttk.Frame(khung)
+        hang2.pack(fill="x", pady=(6, 0))
+
         ttk.Label(
-            khung,
+            hang1,
             text="Ngày:"
         ).pack(side="left", padx=(3, 4))
 
         ttk.Entry(
-            khung,
+            hang1,
             textvariable=self.ngay_loc_var,
             width=11
         ).pack(side="left", padx=3)
 
         ttk.Label(
-            khung,
+            hang1,
             text="Giờ:"
         ).pack(side="left", padx=(5, 3))
 
@@ -232,7 +248,7 @@ def __init__(
         ]
 
         ttk.Combobox(
-            khung,
+            hang1,
             textvariable=self.gio_loc_var,
             values=danh_sach_gio,
             width=6,
@@ -240,29 +256,29 @@ def __init__(
         ).pack(side="left", padx=3)
 
         ttk.Button(
-            khung,
+            hang1,
             text="Lọc thời gian",
             command=self.loc_ban_theo_thoi_gian
         ).pack(side="left", padx=4)
 
         ttk.Button(
-            khung,
+            hang1,
             text="Hiện tại",
             command=self.hien_thi_trang_thai_thuc
         ).pack(side="left", padx=4)
 
         ttk.Separator(
-            khung,
+            hang1,
             orient="vertical"
         ).pack(side="left", fill="y", padx=7)
 
         ttk.Label(
-            khung,
+            hang1,
             text="Khu vực:"
         ).pack(side="left", padx=3)
 
         self.combo_khu_vuc = ttk.Combobox(
-            khung,
+            hang1,
             textvariable=self.khu_vuc_var,
             values=["Tất cả"] + list(self.KHU_VUC.keys()),
             state="readonly",
@@ -277,12 +293,12 @@ def __init__(
         )
 
         ttk.Label(
-            khung,
+            hang1,
             text="Trạng thái:"
         ).pack(side="left", padx=3)
 
         self.combo_trang_thai = ttk.Combobox(
-            khung,
+            hang1,
             textvariable=self.trang_thai_var,
             values=self.TRANG_THAI,
             state="readonly",
@@ -297,13 +313,13 @@ def __init__(
         )
 
         ttk.Button(
-            khung,
+            hang2,
             text="Làm mới",
             command=self.lam_moi
         ).pack(side="left", padx=5)
 
         self.btn_chinh_sua = ttk.Button(
-            khung,
+            hang2,
             text="Chỉnh sửa sơ đồ",
             command=self.bat_tat_chinh_sua
         )
@@ -311,7 +327,7 @@ def __init__(
         self.btn_chinh_sua.pack(side="left", padx=5)
 
         self.btn_gop = ttk.Button(
-            khung,
+            hang2,
             text="Gộp bàn đang chọn",
             command=self.gop_cac_ban_dang_chon
         )
@@ -319,7 +335,7 @@ def __init__(
         self.btn_gop.pack(side="left", padx=3)
 
         self.btn_tach = ttk.Button(
-            khung,
+            hang2,
             text="Tách bàn đang chọn",
             command=self.tach_ban_dang_chon
         )
@@ -499,8 +515,23 @@ def __init__(
         )
 
     def _xu_ly_nhan_doi(self, ban_hien_thi):
-        return
-        
+        """Nhấn đúp: hành động theo trạng thái bàn (đặt / check-in / thanh toán / xem phiếu)."""
+        if self.che_do_chinh_sua:
+            return
+
+        ban = self.quan_ly.tim_ban_theo_ma(ban_hien_thi.ma_ban)
+        if ban is None:
+            return
+
+        trang_thai = self._lay_trang_thai_chuan(ban)
+        hanh_dong = {
+            "Trống": self.on_dat_ban,
+            "Đã đặt": self.on_checkin,
+            "Đang phục vụ": self.on_thanh_toan,
+        }.get(trang_thai) or self.on_xem_phieu_ban
+
+        if callable(hanh_dong):
+            hanh_dong(ban)
 
     def loc_ban_theo_thoi_gian(self):
         ngay = self.ngay_loc_var.get().strip()
@@ -602,8 +633,8 @@ def __init__(
             if thoi_diem_dat is None:
                 continue
 
-            thoi_diem_ket_thuc = (
-                thoi_diem_dat + timedelta(minutes=105)
+            thoi_diem_ket_thuc = thoi_diem_dat + timedelta(
+                minutes=THOI_LUONG_LUOT_PHUT + THOI_GIAN_DEM_PHUT
             )
 
             ds_ma_ban = set()
@@ -643,6 +674,7 @@ def __init__(
     # =====================================================
 
     def hien_thi_ban(self):
+        self.canvas.delete("nhan_gop")
         for item in self.canvas_items.values():
             self.canvas.delete(item)
 
@@ -683,12 +715,14 @@ def __init__(
             ban_hien_thi = copy(ban)
 
             if thoi_diem_chon is not None:
-                ban_hien_thi.trang_thai = (
-                    self._lay_trang_thai_theo_thoi_gian(
-                        ban,
-                        thoi_diem_chon
-                    )
+                ten_loc = self._lay_trang_thai_theo_thoi_gian(
+                    ban,
+                    thoi_diem_chon
                 )
+                if self._chuan_hoa_trang_thai(ten_loc) != "Bảo trì":
+                    ban_hien_thi.trang_thai = self.TEN_KHONG_DAU.get(
+                        ten_loc, "Trong"
+                    )
 
             trang_thai = self._lay_trang_thai_chuan(
                 ban_hien_thi
@@ -737,7 +771,8 @@ def __init__(
                     y - 8,
                     text="GỘP",
                     fill="#7C3AED",
-                    font=("Arial", 9, "bold")
+                    font=("Arial", 9, "bold"),
+                    tags="nhan_gop"
                 )
 
             so_luong[khu_vuc] += 1
@@ -831,12 +866,6 @@ def __init__(
 
         if self.che_do_chinh_sua:
             self._bat_dau_keo(event)
-            return
-
-        ban = self.quan_ly.tim_ban_theo_ma(ma_ban)
-
-        if ban is not None and callable(self.on_xem_phieu_ban):
-            self.on_xem_phieu_ban(ban)
 
  
     def _bat_dau_keo(self, event):
@@ -937,6 +966,25 @@ def __init__(
         x, y = self.canvas.coords(item)
         khu_vuc = self._xac_dinh_khu_vuc(x, y)
 
+        da_chong = any(
+            ma != ma_ban
+            and abs(x - self.canvas.coords(it)[0]) < 180
+            and abs(y - self.canvas.coords(it)[1]) < 145
+            for ma, it in self.canvas_items.items()
+        )
+
+        if da_chong:
+            x_cu, y_cu, _, _ = self.vi_tri_keo
+            self.canvas.coords(item, x_cu, y_cu)
+            messagebox.showwarning(
+                "Vị trí bàn",
+                "Vị trí này chồng lên bàn khác. Vui lòng chọn chỗ trống."
+            )
+            self.ban_dang_keo = None
+            self.vi_tri_keo = None
+            self.hien_thi_ban()
+            return
+
         if khu_vuc is None:
             x_cu, y_cu, _, _ = self.vi_tri_keo
 
@@ -1013,7 +1061,14 @@ def __init__(
         )
 
     def _tim_phieu_theo_ban(self, ma_ban):
+        """Chọn phiếu phù hợp nhất của bàn khi bàn có nhiều phiếu."""
         ma_ban = str(ma_ban).strip().lower()
+        ban = self.quan_ly.tim_ban_theo_ma(ma_ban)
+        trang_thai_ban = (
+            self._lay_trang_thai_chuan(ban) if ban is not None else None
+        )
+
+        ung_vien = []
 
         for phieu in self.quan_ly.ds_phieu:
             if not self._phieu_con_hieu_luc(phieu):
@@ -1032,9 +1087,28 @@ def __init__(
                 )
 
             if ma_ban in ds_ma_ban:
-                return phieu
+                ung_vien.append(phieu)
 
-        return None
+        if not ung_vien:
+            return None
+
+        def khoa_sap_xep(phieu):
+            khop_trang_thai = self._chuan_hoa_trang_thai(
+                getattr(
+                    phieu,
+                    "trang_thai_phieu",
+                    getattr(phieu, "trang_thai", "")
+                )
+            ) == trang_thai_ban
+
+            moc = self._chuyen_datetime(
+                f"{getattr(phieu, 'ngay_dat', '')} "
+                f"{getattr(phieu, 'gio_dat', '')}"
+            ) or datetime.max
+
+            return (not khop_trang_thai, moc)
+
+        return min(ung_vien, key=khoa_sap_xep)
 
     def _lay_ban_trong(self, bo_qua=None):
         bo_qua = (
@@ -1050,7 +1124,7 @@ def __init__(
             if ma_ban == bo_qua:
                 continue
 
-            if self._lay_trang_thai_chuan(ban) == "Trống":
+            if self.quan_ly.ban_dang_ranh_luc(ban.ma_ban):
                 ket_qua.append(ban)
 
         return ket_qua
@@ -1160,6 +1234,28 @@ def __init__(
 
         menu = tk.Menu(self, tearoff=0)
 
+        menu.add_command(
+            label="Xem phiếu của bàn",
+            command=lambda: self.on_xem_phieu_ban(ban)
+            if callable(self.on_xem_phieu_ban) else None
+        )
+        if trang_thai == "Trống" and callable(self.on_dat_ban):
+            menu.add_command(
+                label="Đặt bàn",
+                command=lambda: self.on_dat_ban(ban)
+            )
+        if trang_thai == "Đã đặt" and callable(self.on_checkin):
+            menu.add_command(
+                label="Check-in",
+                command=lambda: self.on_checkin(ban)
+            )
+        if trang_thai == "Đang phục vụ" and callable(self.on_thanh_toan):
+            menu.add_command(
+                label="Thanh toán",
+                command=lambda: self.on_thanh_toan(ban)
+            )
+        menu.add_separator()
+
         if trang_thai == "Đang phục vụ":
             menu.add_command(
                 label="Gộp bàn",
@@ -1256,6 +1352,15 @@ def __init__(
                 continue
 
             if not self._phieu_con_hieu_luc(phieu):
+                continue
+
+            if self._chuan_hoa_trang_thai(
+                getattr(
+                    phieu,
+                    "trang_thai_phieu",
+                    getattr(phieu, "trang_thai", "")
+                )
+            ) != "Đang phục vụ":
                 continue
 
             ma_ban_khac = self._lay_ma_ban_phieu(phieu)
@@ -1650,11 +1755,23 @@ def __init__(
             ):
                 return
 
+            so_khach_tach = simpledialog.askinteger(
+                "Tách bàn",
+                f"Số khách chuyển sang bàn {ma_ban_moi} "
+                f"(phiếu gốc có {phieu.so_khach} khách):",
+                parent=cua_so,
+                minvalue=1,
+                maxvalue=max(phieu.so_khach - 1, 1)
+            )
+            if so_khach_tach is None:
+                return
+
             try:
                 ket_qua = self.quan_ly.tach_ban(
                     phieu.ma_phieu,
                     ds_mon_tach,
-                    ma_ban_moi
+                    ma_ban_moi,
+                    so_khach_tach
                 )
 
                 if ket_qua is not False:
@@ -1766,10 +1883,16 @@ def __init__(
             return
 
         try:
-            ket_qua = self.quan_ly.gia_han_gio_hen(
-                phieu.ma_phieu,
-                15
-            )
+            if phieu.trang_thai_phieu == "Cho coc":
+                ket_qua = self.quan_ly.gia_han_giu_cho_coc(
+                    phieu.ma_phieu,
+                    15
+                )
+            else:
+                ket_qua = self.quan_ly.gia_han_gio_hen(
+                    phieu.ma_phieu,
+                    15
+                )
 
             self._thong_bao_ket_qua(
                 "Gia hạn giữ bàn",
