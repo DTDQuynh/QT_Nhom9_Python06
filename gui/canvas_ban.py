@@ -54,7 +54,7 @@ class CanvasBan(tk.Frame):
         "cho thanh toan"
     )
 
-    def __init__(
+def __init__(
         self,
         master,
         quan_ly,
@@ -63,7 +63,6 @@ class CanvasBan(tk.Frame):
         on_checkin=None,
         on_thanh_toan=None,
         on_xem_phieu_ban=None
-        self.on_xem_phieu_ban = on_xem_phieu_ban
     ):
         super().__init__(master)
 
