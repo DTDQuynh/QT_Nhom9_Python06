@@ -5,7 +5,9 @@ from datetime import datetime, timedelta
 from copy import copy
 
 from gui.table_widget import TableWidget
-from services.quan_ly import THOI_LUONG_LUOT_PHUT, THOI_GIAN_DEM_PHUT
+from services.quan_ly import (
+    THOI_LUONG_LUOT_PHUT, THOI_GIAN_DEM_PHUT, CHECKIN_SOM_TOI_DA_PHUT
+)
 
 
 class CanvasBan(tk.Frame):
@@ -603,7 +605,13 @@ class CanvasBan(tk.Frame):
 
         ma_ban = str(ban.ma_ban).strip().lower()
 
-        for phieu in self.quan_ly.ds_phieu:
+        def moc_phieu(p):
+            return self._chuyen_datetime(
+                f"{getattr(p, 'ngay_dat', '')} {getattr(p, 'gio_dat', '')}"
+            ) or datetime.max
+
+        # Xếp theo giờ hẹn: phiếu chồng thời gian thì phiếu trước được ưu tiên
+        for phieu in sorted(self.quan_ly.ds_phieu, key=moc_phieu):
             trang_thai_phieu = str(
                 getattr(
                     phieu,
@@ -653,7 +661,9 @@ class CanvasBan(tk.Frame):
 
             if (
                 ma_ban in ds_ma_ban
-                and thoi_diem_dat <= thoi_diem_chon
+                and thoi_diem_dat - timedelta(
+                    minutes=CHECKIN_SOM_TOI_DA_PHUT
+                ) <= thoi_diem_chon
                 < thoi_diem_ket_thuc
             ):
                 if trang_thai_phieu == "dang phuc vu":

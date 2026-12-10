@@ -183,11 +183,29 @@ class QuanLyDatBan:
             ban.trang_thai = "Dang phuc vu"
         elif ban.trang_thai in ("Dang don", "Cho thanh toan"):
             return
-        elif ds_phieu:
-            sap_toi = getattr(ds_phieu[0], "trang_thai_phieu", "")
-            ban.trang_thai = "Cho coc" if sap_toi == "Cho coc" else "Da dat"
         else:
-            ban.trang_thai = "Trong"
+            # Bàn chỉ chuyển Đã đặt / Chờ cọc từ lúc được phép check-in sớm
+            # (giờ hẹn - CHECKIN_SOM_TOI_DA_PHUT). ds_phieu đã xếp theo giờ hẹn nên
+            # khi các phiếu chồng thời gian, phiếu trước được ưu tiên.
+            bay_gio = datetime.now()
+            den_han = None
+            for p in ds_phieu:
+                try:
+                    gio_hen = datetime.strptime(
+                        f"{str(p.ngay_dat).strip()} {str(p.gio_dat).strip()}",
+                        "%d/%m/%Y %H:%M",
+                    )
+                except ValueError:
+                    continue
+                if bay_gio >= gio_hen - timedelta(minutes=CHECKIN_SOM_TOI_DA_PHUT):
+                    den_han = p
+                    break
+            if den_han is None:
+                ban.trang_thai = "Trong"
+            elif getattr(den_han, "trang_thai_phieu", "") == "Cho coc":
+                ban.trang_thai = "Cho coc"
+            else:
+                ban.trang_thai = "Da dat"
 
     def dong_bo_tat_ca_ban(self):
         for ban in self.ds_ban:
@@ -463,6 +481,11 @@ class QuanLyDatBan:
         ket_qua = self.kiem_tra_tre_gio_va_no_show(
             bay_gio.strftime("%d/%m/%Y"), bay_gio.strftime("%H:%M")
         )
+        # Trạng thái bàn phụ thuộc thời gian (tới giờ check-in sớm thì thành Đã đặt)
+        truoc = [b.trang_thai for b in self.ds_ban]
+        self.dong_bo_tat_ca_ban()
+        if truoc != [b.trang_thai for b in self.ds_ban]:
+            co_thay_doi = True
         return co_thay_doi or bool(ket_qua["no_show"])
 
     def gia_han_gio_hen(self, ma_phieu, so_phut_them=15):
