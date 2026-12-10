@@ -1239,9 +1239,13 @@ class CanvasBan(tk.Frame):
             command=lambda: self.on_xem_phieu_ban(ban)
             if callable(self.on_xem_phieu_ban) else None
         )
-        if trang_thai == "Trống" and callable(self.on_dat_ban):
+        # Bàn đã có lịch / đang dùng vẫn đặt thêm được cho khung giờ khác
+        # (việc trùng giờ do kiem_tra_trung_lich kiểm soát khi tạo phiếu)
+        if trang_thai in (
+            "Trống", "Đã đặt", "Chờ cọc", "Đang phục vụ", "Đang dọn"
+        ) and callable(self.on_dat_ban):
             menu.add_command(
-                label="Đặt bàn",
+                label="Đặt bàn (khung giờ khác)" if trang_thai != "Trống" else "Đặt bàn",
                 command=lambda: self.on_dat_ban(ban)
             )
         if trang_thai == "Đã đặt" and callable(self.on_checkin):
