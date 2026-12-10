@@ -105,6 +105,62 @@ class QuanLyDatBan:
                 return True
         raise ValueError("Không tìm thấy tài khoản người dùng!")
 
+    def cap_nhat_tai_khoan(self, ten_dang_nhap_cu, ten_dang_nhap_moi, mat_khau_moi="", vai_tro_moi=None):
+        ten_cu = str(ten_dang_nhap_cu).strip()
+        ten_moi = str(ten_dang_nhap_moi).strip()
+
+        if not ten_moi:
+            raise ValueError("Tên đăng nhập không được để trống!")
+
+        user_can_sua = next((u for u in self.ds_users if u.ten_dang_nhap == ten_cu), None)
+        if not user_can_sua:
+            raise ValueError(f"Không tìm thấy tài khoản '{ten_cu}'!")
+
+        if ten_moi != ten_cu:
+            if any(u.ten_dang_nhap == ten_moi for u in self.ds_users):
+                raise ValueError(f"Tên đăng nhập '{ten_moi}' đã tồn tại!")
+
+        if vai_tro_moi:
+            vai_tro_moi = str(vai_tro_moi).strip()
+            if vai_tro_moi not in NguoiDung.VAI_TRO_HOP_LE:
+                raise ValueError("Vai trò không hợp lệ!")
+            if user_can_sua.vai_tro == "QuanLy" and vai_tro_moi != "QuanLy":
+                so_quan_ly = sum(1 for u in self.ds_users if u.vai_tro == "QuanLy")
+                if so_quan_ly <= 1:
+                    raise ValueError("Hệ thống phải có ít nhất 1 tài khoản Quản lý!")
+            user_can_sua.vai_tro = vai_tro_moi
+
+        user_can_sua.ten_dang_nhap = ten_moi
+        if user_can_sua.ho_ten == ten_cu:
+            user_can_sua.ho_ten = ten_moi
+
+        mk_moi_str = str(mat_khau_moi).strip()
+        if mk_moi_str:
+            if len(mk_moi_str) < 6:
+                raise ValueError("Mật khẩu mới phải có ít nhất 6 ký tự!")
+            user_can_sua.mat_khau = bam_mat_khau(mk_moi_str)
+
+        self.luu_tat_ca_du_lieu()
+        return user_can_sua
+
+    def xoa_tai_khoan(self, ten_dang_nhap, ten_dang_nhap_hien_tai=None):
+        ten_xoa = str(ten_dang_nhap).strip()
+        if ten_dang_nhap_hien_tai and ten_xoa == str(ten_dang_nhap_hien_tai).strip():
+            raise ValueError("Không thể xóa tài khoản đang đăng nhập!")
+
+        user_can_xoa = next((u for u in self.ds_users if u.ten_dang_nhap == ten_xoa), None)
+        if not user_can_xoa:
+            raise ValueError(f"Không tìm thấy tài khoản '{ten_xoa}'!")
+
+        if user_can_xoa.vai_tro == "QuanLy":
+            so_quan_ly = sum(1 for u in self.ds_users if u.vai_tro == "QuanLy")
+            if so_quan_ly <= 1:
+                raise ValueError("Không thể xóa tài khoản Quản lý duy nhất của hệ thống!")
+
+        self.ds_users.remove(user_can_xoa)
+        self.luu_tat_ca_du_lieu()
+        return True
+
     # 3. QUẢN LÝ BÀN ĂN & TÌM KIẾM
     def tim_ban_theo_ma(self, ma_ban):
         ma_chuan = str(ma_ban).strip().lower()

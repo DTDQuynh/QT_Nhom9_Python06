@@ -30,10 +30,21 @@
         "email": "thuha.le1999@yahoo.com",
         "no_show_flag": false,
         "so_lan_no_show": 0,
-        "tong_chi_tieu": 0.0,
+        "tong_chi_tieu": 1455000.0,
         "mon_hay_goi": [],
         "ghi_chu_dac_biet": "",
-        "lich_su_hoa_don": []
+        "lich_su_hoa_don": [
+            {
+                "ma_phieu": "PDB002",
+                "ngay_dat": "10/12/2026",
+                "gio_dat": "18:34",
+                "ma_ban": "B02",
+                "tong_tien": 1455000.0,
+                "tien_coc": 0.0,
+                "so_tien_con_tra": 1455000.0,
+                "phuong_thuc_tt": "Tien mat"
+            }
+        ]
     },
     {
         "ma_kh": "KH04",
@@ -48,45 +59,9 @@
         "lich_su_hoa_don": []
     },
     {
-        "ma_kh": "KH05",
-        "ten_kh": "Hoa",
-        "sdt": "0948876402",
-        "email": "",
-        "no_show_flag": false,
-        "so_lan_no_show": 0,
-        "tong_chi_tieu": 0.0,
-        "mon_hay_goi": [],
-        "ghi_chu_dac_biet": "",
-        "lich_su_hoa_don": []
-    },
-    {
         "ma_kh": "KH06",
         "ten_kh": "Kim",
         "sdt": "0864688675",
-        "email": "",
-        "no_show_flag": false,
-        "so_lan_no_show": 0,
-        "tong_chi_tieu": 0.0,
-        "mon_hay_goi": [],
-        "ghi_chu_dac_biet": "",
-        "lich_su_hoa_don": []
-    },
-    {
-        "ma_kh": "KH07",
-        "ten_kh": "Ho",
-        "sdt": "0987654324",
-        "email": "",
-        "no_show_flag": false,
-        "so_lan_no_show": 0,
-        "tong_chi_tieu": 0.0,
-        "mon_hay_goi": [],
-        "ghi_chu_dac_biet": "",
-        "lich_su_hoa_don": []
-    },
-    {
-        "ma_kh": "KH08",
-        "ten_kh": "ho",
-        "sdt": "0987765678",
         "email": "",
         "no_show_flag": false,
         "so_lan_no_show": 0,

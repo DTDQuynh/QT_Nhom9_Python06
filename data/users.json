@@ -2,7 +2,7 @@
     {
         "ten_dang_nhap": "quanly01",
         "ho_ten": "quanly01",
-        "mat_khau": "quanly",
+        "mat_khau": "sha256$34a378e876712e095ed1059a4ee44ea2ac7c93831dd4f58e5e980853a6b7999e",
         "vai_tro": "QuanLy",
         "trang_thai": true
     },
@@ -11,6 +11,13 @@
         "ho_ten": "letan01",
         "mat_khau": "letan123",
         "vai_tro": "LeTan",
+        "trang_thai": true
+    },
+    {
+        "ten_dang_nhap": "phucvu",
+        "ho_ten": "phucvu",
+        "mat_khau": "sha256$7e41637619666232b6647314d2a567fb999ddf4e2ab317c837efe85eab07ffa0",
+        "vai_tro": "PhucVu",
         "trang_thai": true
     }
 ]

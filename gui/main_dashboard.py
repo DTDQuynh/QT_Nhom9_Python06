@@ -333,6 +333,8 @@ class MainDashboard(tk.Frame):
         self.cap_nhat_menu_active("Quản lý tài khoản")
         self.xoa_noi_dung_cu()
 
+        tai_khoan_dang_chon = {"ten_dang_nhap": None}
+
         card = tk.Frame(
             self.content_area,
             bg=config.COLOR_CARD,
@@ -353,14 +355,14 @@ class MainDashboard(tk.Frame):
 
         form_frame = tk.LabelFrame(
             card,
-            text="Tạo tài khoản mới",
+            text="Thông tin tài khoản (Chọn dòng bên dưới để Sửa / Xóa)",
             font=config.FONT_BODY_BOLD,
             bg=config.COLOR_CARD,
             fg=config.COLOR_TEXT_MAIN,
             padx=15,
             pady=15
         )
-        form_frame.pack(fill=tk.X, pady=(0, 20))
+        form_frame.pack(fill=tk.X, pady=(0, 15))
 
         tk.Label(
             form_frame,
@@ -374,51 +376,28 @@ class MainDashboard(tk.Frame):
             font=config.FONT_BODY,
             width=20
         )
-        entry_new_user.grid(
-            row=0,
-            column=1,
-            padx=5,
-            pady=5
-        )
+        entry_new_user.grid(row=0, column=1, padx=5, pady=5)
 
         tk.Label(
             form_frame,
             text="Mật khẩu (>= 6 ký tự):",
             font=config.FONT_BODY,
             bg=config.COLOR_CARD
-        ).grid(
-            row=0,
-            column=2,
-            sticky="w",
-            padx=(15, 5),
-            pady=5
-        )
+        ).grid(row=0, column=2, sticky="w", padx=(15, 5), pady=5)
 
         entry_new_pass = tk.Entry(
             form_frame,
             font=config.FONT_BODY,
-            width=20,
-            show="*"
+            width=20
         )
-        entry_new_pass.grid(
-            row=0,
-            column=3,
-            padx=5,
-            pady=5
-        )
+        entry_new_pass.grid(row=0, column=3, padx=5, pady=5)
 
         tk.Label(
             form_frame,
             text="Vai trò:",
             font=config.FONT_BODY,
             bg=config.COLOR_CARD
-        ).grid(
-            row=0,
-            column=4,
-            sticky="w",
-            padx=(15, 5),
-            pady=5
-        )
+        ).grid(row=0, column=4, sticky="w", padx=(15, 5), pady=5)
 
         danh_sach_vai_tro = [
             "LeTan",
@@ -435,29 +414,59 @@ class MainDashboard(tk.Frame):
             width=15
         )
         combo_role.set("LeTan")
-        combo_role.grid(
-            row=0,
-            column=5,
-            padx=5,
-            pady=5
-        )
+        combo_role.grid(row=0, column=5, padx=5, pady=5)
 
-        columns = ("user", "vai_tro")
+        lbl_ghi_chu = tk.Label(
+            form_frame,
+            text="* Khi chỉnh sửa: để trống ô Mật khẩu nếu muốn giữ nguyên mật khẩu cũ.",
+            font=config.FONT_SMALL,
+            bg=config.COLOR_CARD,
+            fg="#64748B"
+        )
+        lbl_ghi_chu.grid(row=1, column=0, columnspan=6, sticky="w", padx=5, pady=(2, 8))
+
+        btn_bar = tk.Frame(form_frame, bg=config.COLOR_CARD)
+        btn_bar.grid(row=2, column=0, columnspan=6, sticky="w", padx=5, pady=(5, 0))
+
+        # Khu vực bảng danh sách tài khoản (thêm cột Mật khẩu)
+        table_frame = tk.Frame(card, bg=config.COLOR_CARD)
+        table_frame.pack(fill=tk.BOTH, expand=True)
+
+        columns = ("user", "mat_khau", "vai_tro")
 
         tree = ttk.Treeview(
-            card,
+            table_frame,
             columns=columns,
             show="headings",
-            height=8
+            height=10
         )
 
         tree.heading("user", text="Tên đăng nhập")
+        tree.heading("mat_khau", text="Mật khẩu")
         tree.heading("vai_tro", text="Vai trò phân quyền")
 
-        tree.column("user", width=250)
-        tree.column("vai_tro", width=200)
+        tree.column("user", width=220, anchor="w")
+        tree.column("mat_khau", width=260, anchor="w")
+        tree.column("vai_tro", width=180, anchor="center")
 
-        tree.pack(fill=tk.BOTH, expand=True)
+        scrollbar = ttk.Scrollbar(table_frame, orient=tk.VERTICAL, command=tree.yview)
+        tree.configure(yscrollcommand=scrollbar.set)
+
+        tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        def dinh_dang_hien_thi_mat_khau(mk_raw):
+            if str(mk_raw).startswith("sha256$"):
+                return "•••••••• (Đã mã hóa SHA-256)"
+            return mk_raw
+
+        def lam_moi_form():
+            tai_khoan_dang_chon["ten_dang_nhap"] = None
+            entry_new_user.delete(0, tk.END)
+            entry_new_pass.delete(0, tk.END)
+            combo_role.set("LeTan")
+            for item in tree.selection():
+                tree.selection_remove(item)
 
         def nap_danh_sach_user():
             for item in tree.get_children():
@@ -469,9 +478,34 @@ class MainDashboard(tk.Frame):
                     tk.END,
                     values=(
                         u.ten_dang_nhap,
+                        dinh_dang_hien_thi_mat_khau(u.mat_khau),
                         u.vai_tro
                     )
                 )
+
+        def khi_chon_dong(event):
+            selected = tree.selection()
+            if not selected:
+                return
+            values = tree.item(selected[0], "values")
+            if not values:
+                return
+
+            ten_dn, mk_hien_thi, vai_tro = values
+            tai_khoan_dang_chon["ten_dang_nhap"] = ten_dn
+
+            entry_new_user.delete(0, tk.END)
+            entry_new_user.insert(0, ten_dn)
+
+            entry_new_pass.delete(0, tk.END)
+            # Chỉ điền sẵn mật khẩu vào ô nhập nếu tài khoản đó chưa mã hóa
+            user_obj = next((u for u in self.quan_ly.ds_users if u.ten_dang_nhap == ten_dn), None)
+            if user_obj and not str(user_obj.mat_khau).startswith("sha256$"):
+                entry_new_pass.insert(0, user_obj.mat_khau)
+
+            combo_role.set(vai_tro)
+
+        tree.bind("<<TreeviewSelect>>", khi_chon_dong)
 
         def xu_ly_tao_tai_khoan():
             try:
@@ -479,52 +513,138 @@ class MainDashboard(tk.Frame):
                 pwd = entry_new_pass.get()
                 role = combo_role.get()
 
-                self.quan_ly.tao_tai_khoan(
-                    user,
-                    pwd,
-                    role
-                )
+                self.quan_ly.tao_tai_khoan(user, pwd, role)
 
                 messagebox.showinfo(
                     "Thành công",
                     f"Đã tạo tài khoản '{user.strip()}' thành công!"
                 )
-
-                entry_new_user.delete(0, tk.END)
-                entry_new_pass.delete(0, tk.END)
-
+                lam_moi_form()
                 nap_danh_sach_user()
 
             except ValueError as e:
-                messagebox.showerror(
-                    "Lỗi dữ liệu",
-                    str(e)
-                )
-
+                messagebox.showerror("Lỗi dữ liệu", str(e))
             except Exception as e:
-                messagebox.showerror(
-                    "Lỗi hệ thống",
-                    f"Không thể tạo tài khoản: {e}"
+                messagebox.showerror("Lỗi hệ thống", f"Không thể tạo tài khoản: {e}")
+
+        def xu_ly_sua_tai_khoan():
+            ten_cu = tai_khoan_dang_chon["ten_dang_nhap"]
+            if not ten_cu:
+                messagebox.showwarning(
+                    "Chưa chọn tài khoản",
+                    "Vui lòng chọn một tài khoản trong bảng bên dưới để chỉnh sửa!"
+                )
+                return
+
+            try:
+                ten_moi = entry_new_user.get()
+                mk_moi = entry_new_pass.get()
+                vai_tro_moi = combo_role.get()
+
+                self.quan_ly.cap_nhat_tai_khoan(
+                    ten_dang_nhap_cu=ten_cu,
+                    ten_dang_nhap_moi=ten_moi,
+                    mat_khau_moi=mk_moi,
+                    vai_tro_moi=vai_tro_moi
                 )
 
-        btn_them = tk.Button(
-            form_frame,
+                # Nếu đang sửa chính tài khoản đang đăng nhập thì cập nhật lại session hiện tại
+                if self.nguoi_dung.ten_dang_nhap == ten_cu:
+                    self.nguoi_dung.ten_dang_nhap = ten_moi.strip()
+                    self.nguoi_dung.vai_tro = vai_tro_moi
+
+                messagebox.showinfo(
+                    "Thành công",
+                    f"Đã cập nhật tài khoản '{ten_moi.strip()}' thành công!"
+                )
+                lam_moi_form()
+                nap_danh_sach_user()
+
+            except ValueError as e:
+                messagebox.showerror("Lỗi dữ liệu", str(e))
+            except Exception as e:
+                messagebox.showerror("Lỗi hệ thống", f"Không thể cập nhật tài khoản: {e}")
+
+        def xu_ly_xoa_tai_khoan():
+            ten_xoa = tai_khoan_dang_chon["ten_dang_nhap"]
+            if not ten_xoa:
+                messagebox.showwarning(
+                    "Chưa chọn tài khoản",
+                    "Vui lòng chọn một tài khoản trong bảng bên dưới để xóa!"
+                )
+                return
+
+            if not messagebox.askyesno(
+                "Xác nhận xóa",
+                f"Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản '{ten_xoa}' không?"
+            ):
+                return
+
+            try:
+                self.quan_ly.xoa_tai_khoan(
+                    ten_dang_nhap=ten_xoa,
+                    ten_dang_nhap_hien_tai=self.nguoi_dung.ten_dang_nhap
+                )
+
+                messagebox.showinfo(
+                    "Thành công",
+                    f"Đã xóa tài khoản '{ten_xoa}'!"
+                )
+                lam_moi_form()
+                nap_danh_sach_user()
+
+            except ValueError as e:
+                messagebox.showerror("Không thể xóa", str(e))
+            except Exception as e:
+                messagebox.showerror("Lỗi hệ thống", f"Không thể xóa tài khoản: {e}")
+
+        tk.Button(
+            btn_bar,
             text="Tạo tài khoản",
             font=config.FONT_BUTTON,
             bg=config.COLOR_ACCENT,
             fg="white",
             relief=tk.FLAT,
             cursor="hand2",
-            padx=15,
+            padx=14,
             command=xu_ly_tao_tai_khoan
-        )
+        ).pack(side=tk.LEFT, padx=(0, 8), ipady=4)
 
-        btn_them.grid(
-            row=0,
-            column=6,
-            padx=(20, 5),
-            ipady=4
-        )
+        tk.Button(
+            btn_bar,
+            text="Lưu chỉnh sửa",
+            font=config.FONT_BUTTON,
+            bg=config.COLOR_WARNING,
+            fg="white",
+            relief=tk.FLAT,
+            cursor="hand2",
+            padx=14,
+            command=xu_ly_sua_tai_khoan
+        ).pack(side=tk.LEFT, padx=(0, 8), ipady=4)
+
+        tk.Button(
+            btn_bar,
+            text="Xóa tài khoản",
+            font=config.FONT_BUTTON,
+            bg=config.COLOR_DANGER,
+            fg="white",
+            relief=tk.FLAT,
+            cursor="hand2",
+            padx=14,
+            command=xu_ly_xoa_tai_khoan
+        ).pack(side=tk.LEFT, padx=(0, 8), ipady=4)
+
+        tk.Button(
+            btn_bar,
+            text="Làm mới",
+            font=config.FONT_BUTTON,
+            bg="#64748B",
+            fg="white",
+            relief=tk.FLAT,
+            cursor="hand2",
+            padx=14,
+            command=lam_moi_form
+        ).pack(side=tk.LEFT, ipady=4)
 
         nap_danh_sach_user()
 

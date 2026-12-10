@@ -6,8 +6,8 @@
             "ten_kh": "Nguyễn Minh Anh",
             "sdt": "0901234567",
             "email": "minhanh.nguyen@gmail.com",
-            "no_show_flag": false,
-            "so_lan_no_show": 0,
+            "no_show_flag": true,
+            "so_lan_no_show": 1,
             "tong_chi_tieu": 0.0,
             "mon_hay_goi": [],
             "ghi_chu_dac_biet": "",
@@ -17,7 +17,7 @@
             "loai_ban": "BanThuong",
             "ma_ban": "B01",
             "so_ghe": 4,
-            "trang_thai": "Dang phuc vu",
+            "trang_thai": "Da dat",
             "don_gia_ban": 500000,
             "tien_coc": 50000.0,
             "x": 40,
@@ -60,8 +60,8 @@
             "ten_kh": "Trần Hoàng Nam",
             "sdt": "0912345678",
             "email": "",
-            "no_show_flag": false,
-            "so_lan_no_show": 0,
+            "no_show_flag": true,
+            "so_lan_no_show": 1,
             "tong_chi_tieu": 0.0,
             "mon_hay_goi": [],
             "ghi_chu_dac_biet": "",
@@ -100,5 +100,104 @@
         "han_thanh_toan": null,
         "da_thanh_toan": false,
         "ds_ban_gop": []
+    },
+    {
+        "ma_phieu": "PDB001",
+        "khach_hang": {
+            "ma_kh": "KH01",
+            "ten_kh": "Nguyễn Minh Anh",
+            "sdt": "0901234567",
+            "email": "minhanh.nguyen@gmail.com",
+            "no_show_flag": true,
+            "so_lan_no_show": 1,
+            "tong_chi_tieu": 0.0,
+            "mon_hay_goi": [],
+            "ghi_chu_dac_biet": "",
+            "lich_su_hoa_don": []
+        },
+        "ban": {
+            "loai_ban": "BanThuong",
+            "ma_ban": "B01",
+            "so_ghe": 4,
+            "trang_thai": "Da dat",
+            "don_gia_ban": 500000,
+            "tien_coc": 50000.0,
+            "x": 40,
+            "y": 120,
+            "khu_vuc": "Tầng 1"
+        },
+        "ngay_dat": "12/12/2026",
+        "gio_dat": "18:00",
+        "ds_mon_dat": [],
+        "tien_coc": 100000.0,
+        "trang_thai_phieu": "Da dat",
+        "trang_thai": "Da dat",
+        "so_khach": 2,
+        "ma_qr_coc": "QR-D2FABFDBDE",
+        "nguon_khach": "Dat truoc",
+        "phuong_thuc_tt": "",
+        "han_thanh_toan": null,
+        "da_thanh_toan": false,
+        "ds_ban_gop": []
+    },
+    {
+        "ma_phieu": "PDB002",
+        "khach_hang": {
+            "ma_kh": "KH03",
+            "ten_kh": "Lê Thị Thu Hà",
+            "sdt": "0987654321",
+            "email": "thuha.le1999@yahoo.com",
+            "no_show_flag": false,
+            "so_lan_no_show": 0,
+            "tong_chi_tieu": 1455000.0,
+            "mon_hay_goi": [],
+            "ghi_chu_dac_biet": "",
+            "lich_su_hoa_don": [
+                {
+                    "ma_phieu": "PDB002",
+                    "ngay_dat": "10/12/2026",
+                    "gio_dat": "18:34",
+                    "ma_ban": "B02",
+                    "tong_tien": 1455000.0,
+                    "tien_coc": 0.0,
+                    "so_tien_con_tra": 1455000.0,
+                    "phuong_thuc_tt": "Tien mat"
+                }
+            ]
+        },
+        "ban": {
+            "loai_ban": "BanThuong",
+            "ma_ban": "B02",
+            "so_ghe": 6,
+            "trang_thai": "Trong",
+            "don_gia_ban": 700000,
+            "tien_coc": 70000.0,
+            "x": 259,
+            "y": 120,
+            "khu_vuc": "Tầng 1"
+        },
+        "ngay_dat": "10/12/2026",
+        "gio_dat": "18:34",
+        "ds_mon_dat": [
+            {
+                "ma_mon": "M01",
+                "ten_mon": "Gỏi ngó sen tôm thịt",
+                "so_luong": 3,
+                "don_gia": 85000.0,
+                "thanh_tien": 255000.0
+            }
+        ],
+        "tien_coc": 0.0,
+        "trang_thai_phieu": "Da thanh toan",
+        "trang_thai": "Da thanh toan",
+        "so_khach": 4,
+        "ma_qr_coc": "QR-4AD90EA29C",
+        "nguon_khach": "Dat truoc",
+        "phuong_thuc_tt": "Tien mat",
+        "han_thanh_toan": null,
+        "da_thanh_toan": true,
+        "ds_ban_gop": [
+            "B03"
+        ]
     }
 ]

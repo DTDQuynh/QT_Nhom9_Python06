@@ -342,6 +342,13 @@ class CanvasBan(tk.Frame):
 
         self.btn_tach.pack(side="left", padx=3)
 
+        self.btn_don_xong = ttk.Button(
+            hang2,
+            text="Xác nhận dọn xong",
+            command=self.xac_nhan_don_ban_dang_chon
+        )
+        self.btn_don_xong.pack(side="left", padx=3)
+
         if not self._la_quan_ly():
             self.btn_chinh_sua.configure(state="disabled")
 
@@ -524,6 +531,11 @@ class CanvasBan(tk.Frame):
             return
 
         trang_thai = self._lay_trang_thai_chuan(ban)
+
+        if trang_thai == "Đang dọn":
+            self._xac_nhan_don_xong(ban.ma_ban)
+            return
+        
         hanh_dong = {
             "Trống": self.on_dat_ban,
             "Đã đặt": self.on_checkin,
@@ -784,6 +796,8 @@ class CanvasBan(tk.Frame):
         ma_ban = str(ma_ban).strip().lower()
 
         for phieu in self.quan_ly.ds_phieu:
+            if not self._phieu_con_hieu_luc(phieu):
+                continue
             ds_ban = []
 
             ban_chinh = getattr(phieu, "ban", None)
@@ -1908,6 +1922,16 @@ class CanvasBan(tk.Frame):
     # =====================================================
     # XÁC NHẬN DỌN BÀN
     # =====================================================
+
+    def xac_nhan_don_ban_dang_chon(self):
+        if self.ban_dang_chon is None:
+            messagebox.showwarning(
+                "Xác nhận dọn bàn",
+                "Vui lòng nhấp chọn một bàn đang dọn trước."
+            )
+            return
+
+        self._xac_nhan_don_xong(self.ban_dang_chon)
 
     def _xac_nhan_don_xong(self, ma_ban):
         ban = self.quan_ly.tim_ban_theo_ma(ma_ban)
