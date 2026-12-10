@@ -74,7 +74,6 @@ class TableWidget(tk.Frame):
         required_attributes = (
             "ma_ban",
             "so_ghe",
-            "don_gia_ban",
             "trang_thai"
         )
 
@@ -229,12 +228,13 @@ class TableWidget(tk.Frame):
         return None
 
     def _format_price(self):
-        """Định dạng đơn giá bàn."""
+        """Bàn không tính tiền; chỉ hiển thị phụ phí phòng VIP (nếu có)."""
 
+        phu_phi = getattr(self.ban, "phu_phi", 0) or 0
         try:
-            return f"{float(self.ban.don_gia_ban):,.0f} đ"
+            return f"{float(phu_phi):,.0f} đ" if float(phu_phi) > 0 else "Không"
         except (ValueError, TypeError):
-            return str(self.ban.don_gia_ban)
+            return str(phu_phi)
 
     @staticmethod
     def _format_khoang_thoi_gian(so_giay):
@@ -302,7 +302,7 @@ class TableWidget(tk.Frame):
 
         self.lbl_don_gia = tk.Label(
             self,
-            text=f"Đơn giá: {self._format_price()}",
+            text=f"Phụ phí: {self._format_price()}",
             font=("Arial", 9),
             bg=mau_nen,
             fg="#455A64"
@@ -407,7 +407,7 @@ class TableWidget(tk.Frame):
         )
 
         self.lbl_don_gia.configure(
-            text=f"Đơn giá: {self._format_price()}"
+            text=f"Phụ phí: {self._format_price()}"
         )
 
         self.cap_nhat_trang_thai()

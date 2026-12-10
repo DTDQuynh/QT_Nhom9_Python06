@@ -19,6 +19,7 @@ DANH_SACH_NGAY_LE = {
 }
 TY_LE_COC_MAC_DINH = 0.20
 THOI_GIAN_KHOA_TAM_PHUT = 20
+TIEN_COC_TOI_THIEU_MOI_KHACH = 50000
 THOI_LUONG_LUOT_PHUT = 90
 THOI_GIAN_DEM_PHUT = 15
 CHECKIN_SOM_TOI_DA_PHUT = 30
@@ -104,62 +105,6 @@ class QuanLyDatBan:
                 self.luu_tat_ca_du_lieu()
                 return True
         raise ValueError("Không tìm thấy tài khoản người dùng!")
-
-    def cap_nhat_tai_khoan(self, ten_dang_nhap_cu, ten_dang_nhap_moi, mat_khau_moi="", vai_tro_moi=None):
-        ten_cu = str(ten_dang_nhap_cu).strip()
-        ten_moi = str(ten_dang_nhap_moi).strip()
-
-        if not ten_moi:
-            raise ValueError("Tên đăng nhập không được để trống!")
-
-        user_can_sua = next((u for u in self.ds_users if u.ten_dang_nhap == ten_cu), None)
-        if not user_can_sua:
-            raise ValueError(f"Không tìm thấy tài khoản '{ten_cu}'!")
-
-        if ten_moi != ten_cu:
-            if any(u.ten_dang_nhap == ten_moi for u in self.ds_users):
-                raise ValueError(f"Tên đăng nhập '{ten_moi}' đã tồn tại!")
-
-        if vai_tro_moi:
-            vai_tro_moi = str(vai_tro_moi).strip()
-            if vai_tro_moi not in NguoiDung.VAI_TRO_HOP_LE:
-                raise ValueError("Vai trò không hợp lệ!")
-            if user_can_sua.vai_tro == "QuanLy" and vai_tro_moi != "QuanLy":
-                so_quan_ly = sum(1 for u in self.ds_users if u.vai_tro == "QuanLy")
-                if so_quan_ly <= 1:
-                    raise ValueError("Hệ thống phải có ít nhất 1 tài khoản Quản lý!")
-            user_can_sua.vai_tro = vai_tro_moi
-
-        user_can_sua.ten_dang_nhap = ten_moi
-        if user_can_sua.ho_ten == ten_cu:
-            user_can_sua.ho_ten = ten_moi
-
-        mk_moi_str = str(mat_khau_moi).strip()
-        if mk_moi_str:
-            if len(mk_moi_str) < 6:
-                raise ValueError("Mật khẩu mới phải có ít nhất 6 ký tự!")
-            user_can_sua.mat_khau = bam_mat_khau(mk_moi_str)
-
-        self.luu_tat_ca_du_lieu()
-        return user_can_sua
-
-    def xoa_tai_khoan(self, ten_dang_nhap, ten_dang_nhap_hien_tai=None):
-        ten_xoa = str(ten_dang_nhap).strip()
-        if ten_dang_nhap_hien_tai and ten_xoa == str(ten_dang_nhap_hien_tai).strip():
-            raise ValueError("Không thể xóa tài khoản đang đăng nhập!")
-
-        user_can_xoa = next((u for u in self.ds_users if u.ten_dang_nhap == ten_xoa), None)
-        if not user_can_xoa:
-            raise ValueError(f"Không tìm thấy tài khoản '{ten_xoa}'!")
-
-        if user_can_xoa.vai_tro == "QuanLy":
-            so_quan_ly = sum(1 for u in self.ds_users if u.vai_tro == "QuanLy")
-            if so_quan_ly <= 1:
-                raise ValueError("Không thể xóa tài khoản Quản lý duy nhất của hệ thống!")
-
-        self.ds_users.remove(user_can_xoa)
-        self.luu_tat_ca_du_lieu()
-        return True
 
     # 3. QUẢN LÝ BÀN ĂN & TÌM KIẾM
     def tim_ban_theo_ma(self, ma_ban):
@@ -364,22 +309,27 @@ class QuanLyDatBan:
 
         return False
 
-    def tinh_coc_va_han_thanh_toan(self, ban, ds_mon_dat_truoc=None, thoi_gian_tao=None):
+    def tinh_coc_va_han_thanh_toan(self, ban, ds_mon_dat_truoc=None, thoi_gian_tao=None, so_khach=0, gio_hen=None):
         if ds_mon_dat_truoc is None:
             ds_mon_dat_truoc = []
 
-        don_gia_ban = float(getattr(ban, 'don_gia_ban', 0) or 0)
         phu_phi_vip = float(getattr(ban, 'phu_phi', 0) or 0)
         tong_tien_mon = sum(
             float(item.get('don_gia', item.get('gia', 0)) or 0) * int(item.get('so_luong', 1) or 1)
             for item in ds_mon_dat_truoc
         )
 
-        tong_du_kien = don_gia_ban + phu_phi_vip + tong_tien_mon
+        # Bàn không tính tiền: dự kiến = phụ phí phòng VIP + tiền món đặt trước
+        tong_du_kien = phu_phi_vip + tong_tien_mon
         tien_coc = int(round(tong_du_kien * TY_LE_COC_MAC_DINH, -3))
+        # Cọc tối thiểu theo đầu người (tránh cọc 0đ khi chưa đặt món)
+        tien_coc = max(tien_coc, int(so_khach or 0) * TIEN_COC_TOI_THIEU_MOI_KHACH)
 
         moc_hien_tai = thoi_gian_tao if thoi_gian_tao else datetime.now()
         han_thanh_toan_dt = moc_hien_tai + timedelta(minutes=THOI_GIAN_KHOA_TAM_PHUT)
+        # Hạn nộp cọc không được muộn hơn giờ hẹn của khách
+        if gio_hen is not None and gio_hen < han_thanh_toan_dt:
+            han_thanh_toan_dt = gio_hen
 
         return {
             "tong_du_kien": tong_du_kien,
@@ -410,7 +360,13 @@ class QuanLyDatBan:
 
         can_coc = self.kiem_tra_dieu_kien_coc(so_khach, ban, ngay_dat, khach)
         if can_coc:
-            thong_tin = self.tinh_coc_va_han_thanh_toan(ban, ds_mon_dat)
+            try:
+                gio_hen = datetime.strptime(f"{ngay_dat.strip()} {gio_dat.strip()}", "%d/%m/%Y %H:%M")
+            except ValueError:
+                gio_hen = None
+            thong_tin = self.tinh_coc_va_han_thanh_toan(
+                ban, ds_mon_dat, so_khach=so_khach, gio_hen=gio_hen
+            )
             tien_coc = thong_tin["tien_coc"]
             han_thanh_toan = thong_tin["han_thanh_toan"]
             trang_thai_phieu = "Cho coc"
@@ -951,7 +907,7 @@ class QuanLyDatBan:
                 tien_mon = p.tinh_tong_tien_mon()
                 tong_bill = p.tinh_tong_tien_phieu()
                 phu_phi_vip = float(getattr(p.ban, "phu_phi", 0.0))
-                tien_ban_goc = float(getattr(p.ban, "don_gia_ban", 0.0)) + phu_phi_vip
+                tien_ban_goc = phu_phi_vip  # bàn không tính tiền, chỉ còn phụ phí VIP
                 coc = float(getattr(p, "tien_coc", 0.0))
                 thu_them = max(0.0, tong_bill - coc)
 
