@@ -145,13 +145,13 @@ class PhieuDatBan:
         return tong
 
     def tinh_tong_tien_phieu(self, ds_ban_phu=None):
-        tien_ban = float(self.ban.don_gia_ban)
+        # Bàn không tính tiền; chỉ cộng phụ phí phòng VIP (nếu có) và tiền món
+        tien_ban = 0.0
 
         if isinstance(self.ban, BanVIP):
             tien_ban += float(self.ban.phu_phi)
 
         for ban_phu in ds_ban_phu or []:
-            tien_ban += float(ban_phu.don_gia_ban)
             if isinstance(ban_phu, BanVIP):
                 tien_ban += float(ban_phu.phu_phi)
 

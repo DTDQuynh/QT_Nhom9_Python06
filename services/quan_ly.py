@@ -19,6 +19,7 @@ DANH_SACH_NGAY_LE = {
 }
 TY_LE_COC_MAC_DINH = 0.20
 THOI_GIAN_KHOA_TAM_PHUT = 20
+TIEN_COC_TOI_THIEU_MOI_KHACH = 50000
 THOI_LUONG_LUOT_PHUT = 90
 THOI_GIAN_DEM_PHUT = 15
 CHECKIN_SOM_TOI_DA_PHUT = 30
@@ -308,22 +309,27 @@ class QuanLyDatBan:
 
         return False
 
-    def tinh_coc_va_han_thanh_toan(self, ban, ds_mon_dat_truoc=None, thoi_gian_tao=None):
+    def tinh_coc_va_han_thanh_toan(self, ban, ds_mon_dat_truoc=None, thoi_gian_tao=None, so_khach=0, gio_hen=None):
         if ds_mon_dat_truoc is None:
             ds_mon_dat_truoc = []
 
-        don_gia_ban = float(getattr(ban, 'don_gia_ban', 0) or 0)
         phu_phi_vip = float(getattr(ban, 'phu_phi', 0) or 0)
         tong_tien_mon = sum(
             float(item.get('don_gia', item.get('gia', 0)) or 0) * int(item.get('so_luong', 1) or 1)
             for item in ds_mon_dat_truoc
         )
 
-        tong_du_kien = don_gia_ban + phu_phi_vip + tong_tien_mon
+        # Bàn không tính tiền: dự kiến = phụ phí phòng VIP + tiền món đặt trước
+        tong_du_kien = phu_phi_vip + tong_tien_mon
         tien_coc = int(round(tong_du_kien * TY_LE_COC_MAC_DINH, -3))
+        # Cọc tối thiểu theo đầu người (tránh cọc 0đ khi chưa đặt món)
+        tien_coc = max(tien_coc, int(so_khach or 0) * TIEN_COC_TOI_THIEU_MOI_KHACH)
 
         moc_hien_tai = thoi_gian_tao if thoi_gian_tao else datetime.now()
         han_thanh_toan_dt = moc_hien_tai + timedelta(minutes=THOI_GIAN_KHOA_TAM_PHUT)
+        # Hạn nộp cọc không được muộn hơn giờ hẹn của khách
+        if gio_hen is not None and gio_hen < han_thanh_toan_dt:
+            han_thanh_toan_dt = gio_hen
 
         return {
             "tong_du_kien": tong_du_kien,
@@ -354,7 +360,13 @@ class QuanLyDatBan:
 
         can_coc = self.kiem_tra_dieu_kien_coc(so_khach, ban, ngay_dat, khach)
         if can_coc:
-            thong_tin = self.tinh_coc_va_han_thanh_toan(ban, ds_mon_dat)
+            try:
+                gio_hen = datetime.strptime(f"{ngay_dat.strip()} {gio_dat.strip()}", "%d/%m/%Y %H:%M")
+            except ValueError:
+                gio_hen = None
+            thong_tin = self.tinh_coc_va_han_thanh_toan(
+                ban, ds_mon_dat, so_khach=so_khach, gio_hen=gio_hen
+            )
             tien_coc = thong_tin["tien_coc"]
             han_thanh_toan = thong_tin["han_thanh_toan"]
             trang_thai_phieu = "Cho coc"
@@ -895,7 +907,7 @@ class QuanLyDatBan:
                 tien_mon = p.tinh_tong_tien_mon()
                 tong_bill = p.tinh_tong_tien_phieu()
                 phu_phi_vip = float(getattr(p.ban, "phu_phi", 0.0))
-                tien_ban_goc = float(getattr(p.ban, "don_gia_ban", 0.0)) + phu_phi_vip
+                tien_ban_goc = phu_phi_vip  # bàn không tính tiền, chỉ còn phụ phí VIP
                 coc = float(getattr(p, "tien_coc", 0.0))
                 thu_them = max(0.0, tong_bill - coc)
 

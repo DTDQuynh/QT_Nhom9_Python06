@@ -190,7 +190,8 @@ class BanThuong(Ban):
     TY_LE_COC = 0.1
 
     def tinh_tien_coc(self):
-        return self.don_gia_ban * self.TY_LE_COC
+        # Bàn thường không có phí bàn nên không có tiền cọc cố định
+        return 0.0
 
 
 class BanVIP(Ban):
@@ -221,7 +222,7 @@ class BanVIP(Ban):
         self.__phu_phi = value
 
     def tinh_tien_coc(self):
-        return self.don_gia_ban * self.TY_LE_COC + self.phu_phi
+        return self.phu_phi * self.TY_LE_COC
 
     def to_dict(self):
         data = super().to_dict()

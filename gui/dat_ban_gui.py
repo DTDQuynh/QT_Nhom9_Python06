@@ -751,7 +751,7 @@ class DatBanGUI(tk.Frame):
             ("loai", "Loại bàn", 130),
             ("so_ghe", "Số ghế", 90),
             ("khu_vuc", "Khu vực", 150),
-            ("gia", "Đơn giá bàn", 150),
+            ("gia", "Phụ phí phòng", 150),
         ]:
             tv.heading(c, text=title)
             tv.column(c, width=w, anchor="center")
@@ -759,9 +759,7 @@ class DatBanGUI(tk.Frame):
 
         chon_san_iid = None
         for b in ds_ban:
-            gia = float(getattr(b, "don_gia_ban", 0) or 0) + float(
-                getattr(b, "phu_phi", 0) or 0
-            )
+            gia = float(getattr(b, "phu_phi", 0) or 0)
             iid = str(b.ma_ban)
             tv.insert("", tk.END, iid=iid, values=(
                 iid,
@@ -1011,8 +1009,7 @@ class DatBanGUI(tk.Frame):
                 if draft.get("ma_ban") else None
             )
             gia_ban = (
-                float(getattr(ban_obj, "don_gia_ban", 0) or 0)
-                + float(getattr(ban_obj, "phu_phi", 0) or 0)
+                float(getattr(ban_obj, "phu_phi", 0) or 0)
             ) if ban_obj else 0.0
             tien_mon = sum(
                 float(m.get("don_gia", 0)) * int(m.get("so_luong", 1))
@@ -1033,7 +1030,7 @@ class DatBanGUI(tk.Frame):
                 lines.append("(Không đặt món trước)")
             lines.append("-" * 42)
             lines.append(f"Tiền món đặt trước: {tien_mon:,.0f}đ")
-            lines.append(f"Phí/giá bàn tham chiếu: {gia_ban:,.0f}đ")
+            lines.append(f"Phụ phí phòng VIP: {gia_ban:,.0f}đ")
             lines.append(f"Tổng dự kiến: {tien_mon + gia_ban:,.0f}đ")
 
             txt.insert("1.0", "\n".join(lines))
@@ -1885,7 +1882,7 @@ class DatBanGUI(tk.Frame):
                 f"Mã phiếu: {phieu.ma_phieu} | Bàn: {phieu.ban.ma_ban}\n"
                 f"Khách hàng: {phieu.khach_hang.ten_kh} ({phieu.khach_hang.sdt})\n"
                 f"Tiền món: {tien_mon:,.0f}đ\n"
-                f"Giá/phí bàn: {gia_ban:,.0f}đ\n"
+                f"Phụ phí phòng VIP: {gia_ban:,.0f}đ\n"
                 f"Tổng hóa đơn: {tong_bill:,.0f}đ\n"
                 f"Đã đặt cọc: -{coc:,.0f}đ"
             ),

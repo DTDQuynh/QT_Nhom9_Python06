@@ -429,11 +429,11 @@ def main():
             if not ql.ds_ban:
                 print("Chưa có dữ liệu bàn ăn!")
             else:
-                print(f"{'Mã Bàn':<10} | {'Loại Bàn':<12} | {'Số Ghế':<8} | {'Đơn Giá (VNĐ)':<15} | {'Trạng Thái':<12}")
+                print(f"{'Mã Bàn':<10} | {'Loại Bàn':<12} | {'Số Ghế':<8} | {'Phụ phí (VNĐ)':<15} | {'Trạng Thái':<12}")
                 print("-" * 68)
                 for b in ql.ds_ban:
                     loai = b.__class__.__name__
-                    print(f"{b.ma_ban:<10} | {loai:<12} | {b.so_ghe:<8} | {b.don_gia_ban:<15,.0f} | {b.trang_thai:<12}")
+                    print(f"{b.ma_ban:<10} | {loai:<12} | {b.so_ghe:<8} | {getattr(b, 'phu_phi', 0):<15,.0f} | {b.trang_thai:<12}")
 
         elif luot_chon == "2":
             in_tieu_de("DANH SÁCH KHÁCH HÀNG")
