@@ -794,6 +794,8 @@ class CanvasBan(tk.Frame):
         ma_ban = str(ma_ban).strip().lower()
 
         for phieu in self.quan_ly.ds_phieu:
+            if getattr(phieu, "da_thanh_toan", False) or getattr(phieu, "trang_thai", "") in ["Da thanh toan", "Hoan tat", "Da huy", "Bung keo"]:
+                continue
             ds_ban = []
 
             ban_chinh = getattr(phieu, "ban", None)
